@@ -1,769 +1,5 @@
-<!DOCTYPE html>
-<html lang="pl"><head><script data-bard-client-injected="true">
-  document.addEventListener('input', (event) => {
-    if (event.target && (event.target.isContentEditable || event.target.hasAttribute('contenteditable'))) {
-      const clonedDoc = document.cloneNode(true);
-      const injectedScripts = clonedDoc.querySelectorAll('[data-bard-client-injected="true"]');
-      injectedScripts.forEach(el => el.remove());
-      window.parent.postMessage({
-        type: 'inlineEdit',
-        html: '<!DOCTYPE html>\n' + clonedDoc.documentElement.outerHTML
-      }, '*');
-    }
-  });
-</script><script data-bard-client-injected="true">(function(){'use strict';window.addEventListener("message",a=>{a.data&&a.data.type==="SUPPLEMENTAL_DATA_UPDATE"&&window.dispatchEvent(new CustomEvent("supplementaldataupdate",{detail:a.data.data}))});}).call(this);
-</script><script data-bard-client-injected="true">(function() {
-  const SCROLL_KEYS = new Set([
-    'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
-    ' ', 'Spacebar', 'PageUp', 'PageDown', 'Home', 'End',
-  ]);
-  const HORIZONTAL_KEYS = new Set(['ArrowLeft', 'ArrowRight']);
-
-  function isTextEntryTarget(target) {
-    if (!target) return false;
-    const tagName = target.tagName;
-    return tagName === 'INPUT' || tagName === 'TEXTAREA' ||
-        tagName === 'SELECT' || target.isContentEditable === true;
-  }
-
-  // An element absorbs the key only if it both overflows on the axis being
-  // scrolled and is configured to scroll on that axis. The cheap dimension
-  // test runs first because getComputedStyle forces a style recalc, and this
-  // runs on every keypress. Each axis is read from its own longhand: the
-  // 'overflow' shorthand serializes as two values when the axes differ, which
-  // is the common 'overflow-x: hidden; overflow-y: auto' pane.
-  function canScroll(node, horizontal) {
-    const overflows = horizontal ? node.scrollWidth > node.clientWidth
-                                 : node.scrollHeight > node.clientHeight;
-    if (!overflows) return false;
-    const style = window.getComputedStyle(node);
-    const overflow = horizontal ? style.overflowX : style.overflowY;
-    return overflow === 'auto' || overflow === 'scroll';
-  }
-
-  // Walks up from the event target so nested scrollers keep their behavior.
-  // <body> is included because pages that pin the root height make it the
-  // scroll container.
-  function hasScrollableAncestor(target, horizontal) {
-    let node = target;
-    while (node && node !== document.documentElement) {
-      if (canScroll(node, horizontal)) return true;
-      node = node.parentElement;
-    }
-    return false;
-  }
-
-  function rootCanScroll(horizontal) {
-    const scroller = document.scrollingElement || document.documentElement;
-    if (!scroller) return false;
-    // Tolerate a pixel of rounding so subpixel layouts do not look scrollable.
-    return horizontal ? scroller.scrollWidth > window.innerWidth + 1
-                      : scroller.scrollHeight > window.innerHeight + 1;
-  }
-
-  window.addEventListener('keydown', function(event) {
-    if (!SCROLL_KEYS.has(event.key)) return;
-    if (event.defaultPrevented) return;
-    // Alt and Meta turn arrows into browser history navigation, and Ctrl is
-    // reserved for shortcuts, so none of them are scroll intent.
-    if (event.altKey || event.metaKey || event.ctrlKey) return;
-
-    const target = event.target;
-    if (isTextEntryTarget(target)) return;
-
-    // Anything that can still absorb the scroll gets to keep it.
-    const horizontal = HORIZONTAL_KEYS.has(event.key);
-    if (rootCanScroll(horizontal)) return;
-    if (hasScrollableAncestor(target, horizontal)) return;
-
-    event.preventDefault();
-  }, {capture: true, passive: false});
-})();</script><script data-bard-client-injected="true">
-let realOriginalGetUserMedia = null;
-if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
-  realOriginalGetUserMedia = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
-}
-
-(function() {
-  if (navigator.mediaDevices && navigator.mediaDevices.__proto__) {
-    try {
-      Object.defineProperty(navigator.mediaDevices.__proto__, 'getUserMedia', {
-        get: function() {
-          return undefined; // Or throw an error
-        },
-        configurable: false
-      });
-    } catch (error) {
-      console.error("Error defining prototype getter:", error);
-    }
-  }
-})();
-
-(function() {
-  const pendingMediaResolvers = {};
-  let nextMediaPromiseId = 0;
-
-  function requestMediaPermissions(constraints) {
-    const mediaPromiseId = nextMediaPromiseId++;
-    const promise = new Promise((resolve, reject) => {
-      pendingMediaResolvers[mediaPromiseId] = (granted) => {
-        delete pendingMediaResolvers[mediaPromiseId];
-        resolve(granted);
-      };
-    });
-
-    window.parent.postMessage({
-      type: 'requestMediaPermission',
-      constraints: constraints,
-      promiseId: mediaPromiseId,
-    }, '*');
-
-    return promise;
-  }
-
-  let originalGetUserMedia = realOriginalGetUserMedia;
-
-  function interceptGetUserMedia() {
-    if (navigator.mediaDevices) {
-      Object.defineProperty(navigator.mediaDevices, 'getUserMedia', {
-        value: function(constraints) {
-          return requestMediaPermissions(constraints).then((granted) => {
-            if (granted) {
-              if (originalGetUserMedia) {
-                return originalGetUserMedia(constraints);
-              } else {
-                throw new Error("Original getUserMedia not available.");
-              }
-            } else {
-              throw new DOMException('Permission denied', 'NotAllowedError');
-            }
-          });
-        },
-        writable: false,
-        configurable: false
-      });
-    }
-  }
-
-  interceptGetUserMedia();
-
-  const observer = new MutationObserver(function(mutationsList, observer) {
-    for (const mutation of mutationsList) {
-      if (mutation.type === 'reconfigured' && mutation.name === 'getUserMedia' && mutation.object === navigator.mediaDevices) {
-        interceptGetUserMedia();
-      } else if (mutation.type === 'attributes' && mutation.attributeName === 'getUserMedia' && mutation.target === navigator.mediaDevices) {
-        interceptGetUserMedia();
-      } else if (mutation.type === 'childList' && mutation.addedNodes) {
-        mutation.addedNodes.forEach(node => {
-          if (node === navigator.mediaDevices) {
-            interceptGetUserMedia();
-          }
-        });
-      }
-    }
-  });
-
-  function interceptSpeechRecognition() {
-    if (!window.SpeechRecognition && !window.webkitSpeechRecognition) {
-      return;
-    }
-
-    const OriginalSpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-
-    const SpeechRecognitionWrapper = function(...args) {
-      const recognizer = new OriginalSpeechRecognition(...args);
-      const originalStart = recognizer.start.bind(recognizer);
-
-      recognizer.start = function() {
-        requestMediaPermissions({ audio: true }).then(granted => {
-          if (granted) {
-            originalStart();
-          } else {
-            const errorEvent = new SpeechRecognitionErrorEvent('error');
-            errorEvent.error = 'not-allowed'; // This is the standard error for permission denial.
-            recognizer.dispatchEvent(errorEvent);
-          }
-        });
-      };
-
-      return recognizer;
-    };
-
-    SpeechRecognitionWrapper.prototype = OriginalSpeechRecognition.prototype;
-    SpeechRecognitionWrapper.prototype.constructor = SpeechRecognitionWrapper;
-
-    if (window.SpeechRecognition) {
-      window.SpeechRecognition = SpeechRecognitionWrapper;
-    }
-    if (window.webkitSpeechRecognition) {
-      window.webkitSpeechRecognition = SpeechRecognitionWrapper;
-    }
-  }
-
-  interceptSpeechRecognition();
-
-  window.addEventListener('message', function(event) {
-    if (event.data) {
-      if (event.data.type === 'resolveMediaPermission') {
-        const { promiseId, granted } = event.data;
-        if (pendingMediaResolvers[promiseId]) {
-          pendingMediaResolvers[promiseId](granted);
-        }
-      }
-    }
-  });
-
-})();</script><script ws-interception-config="{&quot;parentOrigin&quot;:&quot;https://gemini.google.com&quot;,&quot;proxiedDomains&quot;:[]}" data-bard-client-injected="true">(function(){'use strict';var u=typeof Object.defineProperties=="function"?Object.defineProperty:function(b,d,e){if(b==Array.prototype||b==Object.prototype)return b;b[d]=e.value;return b};function v(b){b=["object"==typeof globalThis&&globalThis,b,"object"==typeof window&&window,"object"==typeof self&&self,"object"==typeof global&&global];for(var d=0;d<b.length;++d){var e=b[d];if(e&&e.Math==Math)return e}throw Error("Cannot find global object");}var w=v(this);
-function y(b,d){if(d)a:{var e=w;b=b.split(".");for(var h=0;h<b.length-1;h++){var k=b[h];if(!(k in e))break a;e=e[k]}b=b[b.length-1];h=e[b];d=d(h);d!=h&&d!=null&&u(e,b,{configurable:!0,writable:!0,value:d})}}function z(b){function d(h){return b.next(h)}function e(h){return b.throw(h)}return new Promise(function(h,k){function m(n){n.done?h(n.value):Promise.resolve(n.value).then(d,e).then(m,k)}m(b.next())})}y("globalThis",function(b){return b||w});/*
-
- Copyright The Closure Library Authors.
- SPDX-License-Identifier: Apache-2.0
-*/
-function A(b,d){function e(){}e.prototype=d.prototype;b.i=d.prototype;b.prototype=new e;b.prototype.constructor=b;b.h=function(h,k,m){for(var n=Array(arguments.length-2),p=2;p<arguments.length;p++)n[p-2]=arguments[p];return d.prototype[k].apply(h,n)}};function B(b,d,e="*"){function h(a){if(typeof a==="string")return F.encode(a).buffer;if(a instanceof ArrayBuffer)return a.slice(0);if(ArrayBuffer.isView(a))return a.buffer.slice(a.byteOffset,a.byteOffset+a.byteLength);throw Error("Invalid data type");}function k(a){a=h(a);var f={type:"send",data:new Uint8Array(a)},g;(g=r)==null||g.postMessage(f,[a])}function m(){if(!r)throw Error("Data port not captured yet.");r.onmessage=a=>{if(a.data.type==="message"){a=new MessageEvent("message",{data:G.decode(a.data.data)});
-let f;(f=c.onmessage)==null||f.call(c,a);c.dispatchEvent(a)}}}function n(){if(!t)throw Error("Control port not captured yet.");t.onmessage=a=>{switch(a.data.type){case "open":l=1;var f=new Event("open"),g;(g=c.onopen)==null||g.call(c,f);c.dispatchEvent(f);q.forEach(H=>{k(H)});q=[];break;case "close":g=a.data;l=3;g=new CloseEvent("close",{code:g.code,reason:g.reason,wasClean:g.wasClean});(f=c.onclose)==null||f.call(c,g);c.dispatchEvent(g);break;case "error":l=3;f=new Event("error");let x;(x=c.onerror)==
-null||x.call(c,f);c.dispatchEvent(f)}}}function p(a){return z(function*(){var f=new MessageChannel;t=f.port1;var g=new MessageChannel;r=g.port1;n();m();window.parent.postMessage({type:"websocket_open",portOrdering:["control","data"],url:b,protocols:a||[],connectionId:I},e,[f.port2,g.port2])}())}var c=Reflect.construct(EventTarget,[],new.target);c.CONNECTING=0;c.OPEN=1;c.CLOSING=2;c.CLOSED=3;c.url=b;c.binaryType="arraybuffer";c.protocol="";c.extensions="";var l=0,t=null,r=null,q=[],F=new TextEncoder,
-G=new TextDecoder;c.onopen=null;c.onmessage=null;c.onclose=null;c.onerror=null;Object.defineProperty(c,"readyState",{get:()=>l,enumerable:!0,configurable:!0});Object.defineProperty(c,"bufferedAmount",{get:()=>{var a=0;q.forEach(f=>{a+=typeof f==="string"?f.length:f.byteLength});return a},enumerable:!0,configurable:!0});var I=function(){var a;return((a=globalThis.crypto)==null?0:a.randomUUID)?globalThis.crypto.randomUUID():"xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g,f=>{var g=Math.random()*
-16|0;return(f==="x"?g:g&3|8).toString(16)})}();c.send=a=>{if(l===1)a instanceof Blob?a.arrayBuffer().then(f=>{k(f)}):k(a);else if(l===0)if(typeof a==="string")q.push(a);else if(a instanceof ArrayBuffer||ArrayBuffer.isView(a))q.push(h(a));else throw Error("Sending Blob is not supported before the connection is open.");else console.debug("WebSocket send called in CLOSING or CLOSED state; ignored.")};c.close=(a=1E3,f="")=>{if(l!==2&&l!==3){l=2;a={type:"close",code:a,reason:f,wasClean:a===1E3};var g;
-(g=t)==null||g.postMessage(a)}};Promise.resolve().then(()=>p(d));return c}A(B,EventTarget);var C=document.currentScript,D=C==null?void 0:C.getAttribute("ws-interception-config");if(!D)throw Error("WebSocket Interceptor: Missing ws-interception-config attribute in the script tag.");var E=JSON.parse(D);if(!E.parentOrigin||typeof E.parentOrigin!=="string")throw Error("WebSocket Interceptor: Invalid parentOrigin in ws-interception-config");
-(function(b){var d=Object.getOwnPropertyDescriptor(window,"WebSocket");if(!d||d.writable||d.configurable)d=Object.assign(function(e,h){try{let k=(new URL(e)).hostname;if(b.proxiedDomains.some(m=>k===m||k.endsWith(`.${m}`)))return new B(e,h,b.parentOrigin)}catch(k){throw window.parent.postMessage({type:"websocket_blocked",url:e,reason:"blocked_invalid_url"},b.parentOrigin),new DOMException(`WebSocket connection to '${e}' is not allowed in Canvas.`,"SecurityError");}window.parent.postMessage({type:"websocket_blocked",
-url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMException(`WebSocket connection to '${e}' is not allowed in Canvas.`,"SecurityError");},{CONNECTING:0,OPEN:1,CLOSING:2,CLOSED:3}),Object.defineProperty(window,"WebSocket",{value:d,writable:!1,configurable:!1})})({proxiedDomains:E.proxiedDomains||[],parentOrigin:E.parentOrigin});}).call(this);
-</script><script data-bard-client-injected="true">((function(modelInformation) {
-  const originalFetch = window.fetch;
-  // TODO: b/421908508 - Move these out of the script and match all generative AI model calls.
-  let googleLlmBaseApiUrls = [
-    'https://generativelanguage.googleapis.com/v1beta/models/' + modelInformation.textModelName + ':streamGenerateContent',
-    'https://generativelanguage.googleapis.com/v1beta/models/' + modelInformation.textModelName + ':generateContent',
-    'https://generativelanguage.googleapis.com/v1beta/models/' + modelInformation.imageModelName + ':predict',
-    'https://generativelanguage.googleapis.com/v1beta/models/' + modelInformation.imageModelName + ':predictLongRunning',
-    'https://generativelanguage.googleapis.com/v1beta/models/' + modelInformation.imageEditModelName + ':generateContent',
-    'https://generativelanguage.googleapis.com/v1beta/models/' + modelInformation.imageTransformModelName + ':generateContent',
-    'https://generativelanguage.googleapis.com/v1beta/models/' + modelInformation.videoModelName + ':predict',
-    'https://generativelanguage.googleapis.com/v1beta/models/' + modelInformation.videoModelName + ':predictLongRunning',
-    'https://generativelanguage.googleapis.com/v1beta/models/' + modelInformation.ttsModelName + ':generateContent',
-  ];
-  modelInformation.deprecatedTextModelNames.forEach((modelName) => {
-    googleLlmBaseApiUrls.push(
-      'https://generativelanguage.googleapis.com/v1beta/models/' + modelName + ':streamGenerateContent',
-      'https://generativelanguage.googleapis.com/v1beta/models/' + modelName + ':generateContent',
-    );
-  });
-  modelInformation.deprecatedImageModelNames.forEach((modelName) => {
-    googleLlmBaseApiUrls.push(
-      'https://generativelanguage.googleapis.com/v1beta/models/' + modelName + ':predict',
-      'https://generativelanguage.googleapis.com/v1beta/models/' + modelName + ':predictLongRunning',
-      'https://generativelanguage.googleapis.com/v1beta/models/' + modelName + ':generateContent',
-      'https://generativelanguage.googleapis.com/v1beta/models/' + modelName + ':streamGenerateContent',
-    );
-  });
-  modelInformation.deprecatedGenerateImageModelNames.forEach((modelName) => {
-    googleLlmBaseApiUrls.push(
-      'https://generativelanguage.googleapis.com/v1beta/models/' + modelName + ':generateContent',
-      'https://generativelanguage.googleapis.com/v1beta/models/' + modelName + ':streamGenerateContent',
-    );
-  });
-  modelInformation.deprecatedImageTransformModelNames.forEach((modelName) => {
-    googleLlmBaseApiUrls.push(
-      'https://generativelanguage.googleapis.com/v1beta/models/' + modelName + ':generateContent',
-      'https://generativelanguage.googleapis.com/v1beta/models/' + modelName + ':streamGenerateContent',
-    );
-  });
-
-  const pendingFetchResolvers = {};
-  let nextPromiseId = 0;
-
-  function handleStringInput(input, optionsArgument) {
-    const actualUrl = input;
-    const fetchCallArgs = [actualUrl, optionsArgument];
-    const effectiveOptions = optionsArgument || {};
-    const bodyForApiKeyCheck = effectiveOptions.body;
-    const bodyForPostMessage = effectiveOptions.body;
-    return { actualUrl, fetchCallArgs, effectiveOptions, bodyForApiKeyCheck, bodyForPostMessage };
-  }
-
-  function handleRequestInput(input, optionsArgument) {
-    const actualUrl = input.url;
-    const fetchCallArgs = [input, optionsArgument];
-    const effectiveOptions = { method: input.method, headers: new Headers(input.headers) };
-    let bodyForApiKeyCheck;
-    let bodyForPostMessage;
-
-    if (optionsArgument) {
-      if (optionsArgument.method) effectiveOptions.method = optionsArgument.method;
-      if (optionsArgument.headers) effectiveOptions.headers = new Headers(optionsArgument.headers);
-      if ('body' in optionsArgument) {
-        bodyForApiKeyCheck = optionsArgument.body;
-        bodyForPostMessage = optionsArgument.body;
-      } else {
-        bodyForApiKeyCheck = undefined;
-        bodyForPostMessage = input.body;
-      }
-    } else {
-      bodyForApiKeyCheck = undefined;
-      bodyForPostMessage = input.body;
-    }
-    return { actualUrl, fetchCallArgs, effectiveOptions, bodyForApiKeyCheck, bodyForPostMessage };
-  }
-
-  window.fetch = function(input, optionsArgument) {
-    let actualUrl;
-    let fetchCallArgs;
-    let effectiveOptions = {};
-    let bodyForApiKeyCheck;
-    let bodyForPostMessage;
-
-    if (typeof input === 'string') {
-      ({actualUrl, fetchCallArgs, effectiveOptions, bodyForApiKeyCheck, bodyForPostMessage} = handleStringInput(input, optionsArgument));
-    } else if (input instanceof Request) {
-      ({actualUrl, fetchCallArgs, effectiveOptions, bodyForApiKeyCheck, bodyForPostMessage} = handleRequestInput(input, optionsArgument));
-    } else {
-      return originalFetch.apply(window, [input, optionsArgument]);
-    }
-
-    effectiveOptions.method = effectiveOptions.method || 'GET';
-    if (!effectiveOptions.headers) {
-      effectiveOptions.headers = new Headers();
-    }
-
-
-    if (typeof actualUrl === 'string' && googleLlmBaseApiUrls.some((url) => actualUrl.startsWith(url))) {
-      let apiKeyIsNull = true;
-
-      const regex = new RegExp("models/([^:]+)");
-      const modelNameMatch = actualUrl.match(regex);
-      const modelName = modelNameMatch ? modelNameMatch[1] : 'unspecified';
-
-
-      try {
-        const urlObject = new URL(actualUrl);  // Use URL object for robust parsing
-        const apiKeyParam = urlObject.searchParams.get('key');
-        if (apiKeyParam) {
-          apiKeyIsNull = false;
-        }
-      } catch (e) {
-        // Continue checks even if URL parsing fails
-      }
-
-      if (apiKeyIsNull && effectiveOptions.headers) {
-        const h = new Headers(effectiveOptions.headers);
-        const apiKeyHeaderValue = h.get('X-API-Key') || h.get('x-api-key');
-        if (apiKeyHeaderValue) {
-          apiKeyIsNull = false;
-          return originalFetch.apply(window, fetchCallArgs);
-        }
-      }
-
-      if (apiKeyIsNull && effectiveOptions.method && ['POST', 'PUT', 'PATCH'].includes(effectiveOptions.method.toUpperCase()) && typeof bodyForApiKeyCheck === 'string') {
-        try {
-          const bodyData = JSON.parse(bodyForApiKeyCheck);
-          if (bodyData && bodyData.apiKey) {
-            apiKeyIsNull = false;
-            return originalFetch.apply(window, fetchCallArgs);
-          }
-        } catch (e) {
-          // Ignore JSON parsing errors
-        }
-      }
-
-      if(apiKeyIsNull) {
-        const promiseId = nextPromiseId++;
-        const promise = new Promise((resolve) => {
-          pendingFetchResolvers[promiseId] = (resolvedResponse) => {
-            delete pendingFetchResolvers[promiseId];
-            resolve(resolvedResponse);
-          };
-        });
-
-        let serializedBodyForPostMessage;
-        if (typeof bodyForPostMessage === 'string' || bodyForPostMessage == null) {
-            serializedBodyForPostMessage = bodyForPostMessage;
-        } else if (bodyForPostMessage instanceof ReadableStream) {
-            serializedBodyForPostMessage = null;
-        } else {
-            try {
-                serializedBodyForPostMessage = JSON.stringify(bodyForPostMessage);
-            } catch (e) {
-                serializedBodyForPostMessage = null;
-            }
-        }
-
-        const messageOptions = {
-            method: effectiveOptions.method,
-            headers: Object.fromEntries(new Headers(effectiveOptions.headers).entries()),
-            body: serializedBodyForPostMessage
-        };
-
-        window.parent.postMessage({
-          type: 'requestFetch',
-          url: actualUrl,
-          modelName: modelName,
-          options: messageOptions,
-          promiseId: promiseId,
-        }, '*');
-
-        return promise;
-      }
-      return originalFetch.apply(window, fetchCallArgs);
-    }
-    return originalFetch.apply(window, fetchCallArgs);
-  };
-
-  window.addEventListener('message', function(event) {
-    if (event.data && event.data.type === 'resolveFetch') {
-      const { promiseId, response } = event.data;
-      if (pendingFetchResolvers[promiseId]) {
-        try {
-          const reconstructedResponse = new Response(response.body, {
-            status: response.status,
-            statusText: response.statusText,
-            headers: new Headers(response.headers),
-          });
-          pendingFetchResolvers[promiseId](reconstructedResponse);
-        } catch (error) {
-          pendingFetchResolvers[promiseId](new Response(null, { status: 500, statusText: "Interceptor Response Reconstruction Error" }));
-        }
-      }
-    }
-  });
-
-}))({"textModelName":"gemini-3.5-flash-lite","imageModelName":"imagen-4.0-generate-001","imageEditModelName":"gemini-3.1-flash-image","imageTransformModelName":"gemini-3-pro-image","videoModelName":"veo-2.0-generate-001","ttsModelName":"gemini-2.5-flash-preview-tts","deprecatedTextModelNames":["gemini-2.0-flash","gemini-2.5-flash","gemini-2.5-flash-preview-04-17","gemini-2.5-flash-preview-05-20","gemini-2.5-flash-preview-09-2025","gemini-3-flash-preview","gemini-3.8-flash"],"deprecatedImageModelNames":["imagen-3.0-generate-001","imagen-3.0-generate-002"],"deprecatedGenerateImageModelNames":["gemini-2.5-flash-image-preview","gemini-2.5-flash-image","gemini-3.1-flash-image-preview"],"deprecatedImageTransformModelNames":["gemini-3-pro-image-preview-11-2025"]})</script><script data-bard-client-injected="true">(function() {
-  const OVERLAY_SELECTOR =
-    'dialog[open], [role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], [role="combobox"]';
-
-  function isVisibleOverlay(element) {
-    if (element.closest('[hidden], [aria-hidden="true"], [inert]')) {
-      return false;
-    }
-    if (window.getComputedStyle(element).visibility === 'hidden') {
-      return false;
-    }
-    for (let cur = element; cur; cur = cur.parentElement) {
-      if (window.getComputedStyle(cur).display === 'none') {
-        return false;
-      }
-    }
-    return true;
-  }
-
-  function hasOpenOverlay() {
-    const candidates = document.querySelectorAll(OVERLAY_SELECTOR);
-    for (let i = 0; i < candidates.length; i++) {
-      if (isVisibleOverlay(candidates[i])) {
-        return true;
-      }
-    }
-    try {
-      if (document.querySelector('[popover]:popover-open')) {
-        return true;
-      }
-    } catch (e) {
-      // Ignore engines that do not support :popover-open.
-    }
-    return false;
-  }
-
-  function isNonEmptySearchInput(target) {
-    return (
-      Boolean(target) &&
-      target.tagName === 'INPUT' &&
-      typeof target.type === 'string' &&
-      target.type.toLowerCase() === 'search' &&
-      typeof target.value === 'string' &&
-      target.value.length > 0
-    );
-  }
-
-  function shouldIgnoreEscape(event) {
-    return (
-      event.key !== 'Escape' ||
-      event.altKey ||
-      event.ctrlKey ||
-      event.metaKey ||
-      event.shiftKey ||
-      event.isComposing ||
-      event.repeat ||
-      event.keyCode === 229 ||
-      isNonEmptySearchInput(event.target)
-    );
-  }
-
-  let shouldIgnoreCaptureState = false;
-
-  window.addEventListener(
-    'keydown',
-    function(event) {
-      if (event.key === 'Escape') {
-        shouldIgnoreCaptureState =
-          hasOpenOverlay() || isNonEmptySearchInput(event.target);
-      }
-    },
-    {capture: true},
-  );
-
-  window.addEventListener('keydown', function(event) {
-    if (
-      shouldIgnoreEscape(event) ||
-      event.defaultPrevented ||
-      shouldIgnoreCaptureState
-    ) {
-      return;
-    }
-    const wasBlockedOnCapture = shouldIgnoreCaptureState;
-    queueMicrotask(function() {
-      if (event.defaultPrevented || wasBlockedOnCapture) {
-        return;
-      }
-      if (window.parent && window.parent !== window) {
-        window.parent.postMessage({'type': 'escapeKey'}, '*');
-      }
-    });
-  });
-})();</script><script data-bard-client-injected="true">(function() {
-  function normalizeSlug(str) {
-    try {
-      return str
-        .trim()
-        .toLowerCase()
-        .replace(/[^p{L}p{N}s_-]/gu, '')
-        .replace(/s+/g, '-');
-    } catch (e) {
-      return str
-        .trim()
-        .toLowerCase()
-        .replace(/[^a-z0-9s_-]/g, '')
-        .replace(/s+/g, '-');
-    }
-  }
-
-  function findTargetElement(hash) {
-    if (!hash || hash === '#') {
-      return null;
-    }
-    const rawId = hash.startsWith('#') ? hash.slice(1) : hash;
-    let decodedId = rawId;
-    try {
-      decodedId = decodeURIComponent(rawId);
-    } catch (e) {
-      // Ignore URI malformed errors.
-    }
-
-    // 1. Direct ID match (raw and decoded).
-    let target = document.getElementById(rawId) || document.getElementById(decodedId);
-    if (target) {
-      return target;
-    }
-
-    // 2. Name attribute match (<a name="...">).
-    try {
-      if (typeof CSS !== 'undefined' && CSS.escape) {
-        target =
-          document.querySelector('[name="' + CSS.escape(rawId) + '"]') ||
-          document.querySelector('[name="' + CSS.escape(decodedId) + '"]');
-      } else {
-        const namedElements = document.getElementsByName(rawId);
-        if (namedElements && namedElements.length > 0) {
-          return namedElements[0];
-        }
-      }
-    } catch (e) {
-      // Ignore querySelector syntax errors.
-    }
-    if (target) {
-      return target;
-    }
-
-    // 3. Match heading text by slug (for Markdown TOCs where headings lack explicit IDs).
-    const targetSlug = normalizeSlug(decodedId);
-    if (targetSlug) {
-      for (const heading of document.querySelectorAll('h1, h2, h3, h4, h5, h6')) {
-        if (normalizeSlug(heading.textContent || '') === targetSlug) {
-          return heading;
-        }
-      }
-    }
-
-    return null;
-  }
-
-  document.addEventListener('click', function(event) {
-    const target = event.target;
-    const anchor = target && typeof target.closest === 'function' ? target.closest('a') : null;
-    if (!anchor) {
-      return;
-    }
-
-    const href = anchor.getAttribute('href');
-    if (
-      !href ||
-      href.trim().toLowerCase().startsWith('javascript:') ||
-      anchor.hasAttribute('download')
-    ) {
-      return;
-    }
-
-    // Check if the link is an in-page hash / anchor link.
-    if (href.startsWith('#')) {
-      event.preventDefault();
-      const targetElement = findTargetElement(href);
-      if (targetElement) {
-        targetElement.scrollIntoView({behavior: 'smooth', block: 'start'});
-      }
-      return;
-    }
-
-    // Check if the URL has the same origin/pathname but with a hash.
-    try {
-      const url = new URL(anchor.href, window.location.href);
-      if (
-        url.hash &&
-        url.origin === window.location.origin &&
-        url.pathname === window.location.pathname
-      ) {
-        event.preventDefault();
-        const targetElement = findTargetElement(url.hash);
-        if (targetElement) {
-          targetElement.scrollIntoView({behavior: 'smooth', block: 'start'});
-        }
-        return;
-      }
-    } catch (e) {
-      // Fall through if URL parsing fails.
-    }
-
-    // For all external or full navigation links, prevent iframe-level navigation
-    // (which breaks in AGSA WebView or sandboxed iframes) and ensure they open
-    // safely in a new tab/window.
-    if (anchor.target !== '_blank') {
-      event.preventDefault();
-      window.open(anchor.href, '_blank', 'noopener,noreferrer');
-    }
-  }, {capture: true});
-})();</script><script data-bard-client-injected="true">(function(){'use strict';function a(){window.parent.postMessage({type:"interaction"},"*")}window.addEventListener("click",a,{capture:!0,passive:!0});window.addEventListener("touchstart",a,{capture:!0,passive:!0});window.addEventListener("keydown",a,{capture:!0,passive:!0});}).call(this);
-</script><script data-bard-client-injected="true">(function() {
-  const originalConsoleLog = console.log;
-  const originalConsoleError = console.error;
-
-    /**
-   * Normalizes an error event or a promise rejection reason into a structured error object.
-   * @param {*} errorEventOrReason The error object or reason.
-   * @return {object} Structured error data { message, name, stack }.
-   */
-  function getErrorObject(errorEventOrReason) {
-    if (errorEventOrReason instanceof Error) {
-      return {
-        message: errorEventOrReason.message,
-        name: errorEventOrReason.name,
-        stack: errorEventOrReason.stack,
-      };
-    }
-    // Fallback for non-Error objects.
-    try {
-      return {
-        message: JSON.stringify(errorEventOrReason),
-        name: 'UnknownErrorType',
-        stack: null,
-      };
-    } catch (e) {
-      return {
-        message: String(errorEventOrReason),
-        name: 'UnknownErrorTypeNonStringifiable',
-        stack: null,
-      };
-    }
-  }
-
-  /**
-   * Converts an array of arguments (from log/error) into a single string.
-   * Handles Error objects specially to include their message and stack.
-   * @param {Array<*>} args - Arguments passed to console methods.
-   * @return {string} A string representation of the arguments.
-   */
-  function stringifyArgs(args) {
-    return args
-      .map((arg) => {
-        if (arg instanceof Error) {
-          const {message, stack} = arg;
-          return `Error: ${message}${stack ? ('\nStack: ' + stack) : ''}`;
-        }
-        if (typeof arg === 'object' && arg !== null) {
-          try {
-            return JSON.stringify(arg);
-          } catch (error) {
-            return '[Circular Object]';
-          }
-        } else {
-          return String(arg);
-        }
-      })
-      .join(' ');
-  }
-
-  console.log = function(...args) {
-    const logString = stringifyArgs(args);
-    window.parent.postMessage({ type: 'log', message: logString }, '*');
-    originalConsoleLog.apply(console, args);
-  };
-
-  console.error = function(...args) {
-    let errorData;
-    if (args.length > 0 && args[0] instanceof Error) {
-      const err = args[0];
-      // If the first arg is an Error, capture its details.
-      errorData = {
-        type: 'error',
-        source: 'CONSOLE_ERROR',
-        ...getErrorObject(err),
-        rawArgsString: stringifyArgs(args.slice(1)),
-        timestamp: new Date().toISOString(),
-      };
-    } else {
-      // If not an Error object, treat all args as a general error message.
-      errorData = {
-        type: 'error',
-        source: 'CONSOLE_ERROR',
-        message: stringifyArgs(args),
-        name: 'ConsoleLoggedError',
-        stack: null,
-        timestamp: new Date().toISOString(),
-      };
-    }
-    window.parent.postMessage(errorData, '*');
-    originalConsoleError.apply(console, args);
-  };
-
-  // Listen for global unhandled synchronous errors.
-  window.addEventListener('error', function(event) {
-    const errorDetails = event.error ? getErrorObject(event.error) : {
-      message: event.message,
-      name: 'GlobalError',
-      stack: null,
-      filename: event.filename,
-      lineno: event.lineno,
-      colno: event.colno,
-    };
-
-    window.parent.postMessage({
-      type: 'error',
-      source: 'global',
-      ...errorDetails,
-      message: errorDetails.message || event.message,
-      timestamp: new Date().toISOString(),
-    }, '*');
-  });
-
-  // Listen for unhandled promise rejections (asynchronous errors).
-  window.addEventListener('unhandledrejection', function(event) {
-    const errorDetails = getErrorObject(event.reason);
-
-    window.parent.postMessage({
-      type: 'error',
-      source: 'unhandledrejection',
-      ...errorDetails,
-      message: errorDetails.message || 'Unhandled Promise Rejection',
-      timestamp: new Date().toISOString(),
-    }, '*');
-  });
-
-})();</script>
+<!doctype html>
+<html lang="pl"><head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Algorytm Gale’a–Shapleya — Interaktywna Lekcja i Symulator</title>
@@ -778,57 +14,45 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
       --bg-muted: #e2e8f0;
       --border-color: #cbd5e1;
       --border-strong: #94a3b8;
-
       --text-main: #0f172a;
       --text-secondary: #334155;
       --text-muted: #64748b;
-
       --primary: #4338ca;
       --primary-hover: #3730a3;
       --primary-soft: #eef2ff;
       --primary-border: #c7d2fe;
-
       --teal: #0f766e;
       --teal-soft: #f0fdfa;
       --teal-border: #99f6e4;
-
       --match: #059669;
       --match-soft: #ecfdf5;
       --match-border: #6ee7b7;
-
       --amber: #d97706;
       --amber-soft: #fffbeb;
       --amber-border: #fcd34d;
-
       --danger: #e11d48;
       --danger-soft: #fff1f2;
       --danger-border: #fda4af;
-
       --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.08);
       --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.08);
       --radius-lg: 16px;
       --radius-md: 10px;
       --radius-sm: 6px;
-
       --base-font-size: 16px;
     }
-
     body.projector-mode {
       --base-font-size: 19px;
       --bg-page: #e2e8f0;
       --border-color: #94a3b8;
     }
-
     * {
       box-sizing: border-box;
       margin: 0;
       padding: 0;
     }
-
     html {
       font-size: var(--base-font-size);
     }
-
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
       background-color: var(--bg-page);
@@ -838,7 +62,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
       display: flex;
       flex-direction: column;
     }
-
     /* ==========================================================================
        2. NAGŁÓWEK I NAWIGACJA ZAKŁADKOWA
        ========================================================================== */
@@ -850,7 +73,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
       top: 0;
       z-index: 40;
     }
-
     .topbar {
       max-width: 1560px;
       margin: 0 auto;
@@ -861,13 +83,11 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
       justify-content: space-between;
       gap: 0.75rem;
     }
-
     .brand {
       display: flex;
       align-items: center;
       gap: 0.75rem;
     }
-
     .brand-logo {
       background: linear-gradient(135deg, #4338ca, #0f766e);
       color: #ffffff;
@@ -877,27 +97,23 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
       border-radius: var(--radius-sm);
       letter-spacing: 0.04em;
     }
-
     .brand h1 {
       font-size: 1.2rem;
       font-weight: 800;
       color: var(--text-main);
       letter-spacing: -0.02em;
     }
-
     .brand p {
       font-size: 0.78rem;
       color: var(--text-muted);
       font-weight: 600;
     }
-
     .top-actions {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       gap: 0.5rem;
     }
-
     button, select {
       font-family: inherit;
       font-size: 0.86rem;
@@ -913,46 +129,38 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
       align-items: center;
       gap: 0.4rem;
     }
-
     button:hover:not(:disabled), select:hover {
       border-color: var(--primary);
       background: var(--primary-soft);
       color: var(--primary);
     }
-
     button:disabled {
       opacity: 0.45;
       cursor: not-allowed;
     }
-
     button.btn-primary {
       background: var(--primary);
       border-color: var(--primary);
       color: #ffffff;
     }
-
     button.btn-primary:hover:not(:disabled) {
       background: var(--primary-hover);
       color: #ffffff;
     }
-
     button.btn-match {
       background: var(--match);
       border-color: var(--match);
       color: #ffffff;
     }
-
     button.btn-match:hover:not(:disabled) {
       background: #047857;
       color: #ffffff;
     }
-
     button.btn-active-toggle {
       background: var(--amber);
       border-color: var(--amber);
       color: #ffffff;
     }
-
     /* Pasek 4 zakładek prezentacyjnych */
     .tabs-nav {
       max-width: 1560px;
@@ -964,7 +172,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
       border-top: 1px solid var(--bg-muted);
       background: var(--bg-subtle);
     }
-
     .tab-btn {
       border: none;
       border-bottom: 3px solid transparent;
@@ -976,18 +183,15 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
       color: var(--text-secondary);
       white-space: nowrap;
     }
-
     .tab-btn:hover {
       background: rgba(67, 56, 202, 0.05);
       color: var(--primary);
     }
-
     .tab-btn.active {
       color: var(--primary);
       border-bottom-color: var(--primary);
       background: var(--bg-surface);
     }
-
     /* ==========================================================================
        3. KONTENER GŁÓWNY I WSPÓLNE KOMPONENTY KART
        ========================================================================== */
@@ -998,21 +202,17 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
       padding: 1.25rem;
       flex: 1;
     }
-
     .tab-section {
       display: none;
       animation: fadeIn 0.22s ease;
     }
-
     .tab-section.active {
       display: block;
     }
-
     @keyframes fadeIn {
       from { opacity: 0; transform: translateY(4px); }
       to { opacity: 1; transform: translateY(0); }
     }
-
     .card {
       background: var(--bg-surface);
       border: 1.5px solid var(--border-color);
@@ -1020,7 +220,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
       box-shadow: var(--shadow-md);
       padding: 1.35rem;
     }
-
     .card-header {
       display: flex;
       flex-wrap: wrap;
@@ -1031,7 +230,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
       padding-bottom: 0.75rem;
       border-bottom: 1.5px solid var(--bg-muted);
     }
-
     .card-title {
       font-size: 1.15rem;
       font-weight: 800;
@@ -1040,7 +238,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
       align-items: center;
       gap: 0.5rem;
     }
-
     .badge {
       font-size: 0.75rem;
       font-weight: 800;
@@ -1049,12 +246,10 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
       text-transform: uppercase;
       letter-spacing: 0.04em;
     }
-
     .badge-primary { background: var(--primary-soft); color: var(--primary); border: 1px solid var(--primary-border); }
     .badge-teal { background: var(--teal-soft); color: var(--teal); border: 1px solid var(--teal-border); }
     .badge-match { background: var(--match-soft); color: var(--match); border: 1px solid var(--match-border); }
     .badge-danger { background: var(--danger-soft); color: var(--danger); border: 1px solid var(--danger-border); }
-
     .hero-banner {
       background: linear-gradient(135deg, #1e1b4b 0%, #312e81 55%, #115e59 100%);
       color: #ffffff;
@@ -1063,36 +258,30 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
       margin-bottom: 1.25rem;
       box-shadow: var(--shadow-md);
     }
-
     .hero-banner h2 {
       font-size: 1.55rem;
       font-weight: 800;
       margin-bottom: 0.5rem;
     }
-
     .hero-banner p {
       font-size: 1.02rem;
       color: #e2e8f0;
       max-width: 980px;
     }
-
     .grid-3 {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
       gap: 1.15rem;
     }
-
     .grid-2 {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
       gap: 1.15rem;
     }
-
     @media (max-width: 1100px) {
       .grid-3 { grid-template-columns: 1fr; }
       .grid-2 { grid-template-columns: 1fr; }
     }
-
     .callout {
       padding: 1rem 1.15rem;
       border-radius: var(--radius-md);
@@ -1100,17 +289,14 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
       background: var(--primary-soft);
       margin-top: 1rem;
     }
-
     .callout.danger {
       border-left-color: var(--danger);
       background: var(--danger-soft);
     }
-
     .callout.match {
       border-left-color: var(--match);
       background: var(--match-soft);
     }
-
     .formula-pill {
       display: inline-block;
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
@@ -1121,7 +307,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
       font-weight: 700;
       font-size: 0.92rem;
     }
-
     /* ==========================================================================
        4. ZAKŁADKA 1: PRZYKŁADY I INTUICJA
        ========================================================================== */
@@ -1136,7 +321,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
       font-size: 1.2rem;
       margin-bottom: 0.75rem;
     }
-
     .stability-demo-box {
       background: var(--bg-subtle);
       border: 1.5px solid var(--border-color);
@@ -1144,7 +328,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
       padding: 1.15rem;
       margin-top: 1.25rem;
     }
-
     /* ==========================================================================
        5. ZAKŁADKA 2: TEORIA RELACJI I MACIERZE PREFERENCJI
        ========================================================================== */
@@ -1154,20 +337,17 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
       gap: 0.5rem;
       margin-bottom: 0.9rem;
     }
-
     .axiom-btn {
       flex: 1;
       min-width: 150px;
       justify-content: center;
       padding: 0.65rem;
     }
-
     .axiom-btn.active {
       background: var(--primary);
       color: #ffffff;
       border-color: var(--primary);
     }
-
     .axiom-stage {
       background: var(--bg-subtle);
       border: 1.5px solid var(--border-color);
@@ -1175,14 +355,12 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
       padding: 1rem;
       min-height: 210px;
     }
-
     table.matrix-table {
       width: 100%;
       border-collapse: separate;
       border-spacing: 6px;
       table-layout: fixed;
     }
-
     .matrix-table th {
       background: var(--bg-subtle);
       border: 1px solid var(--border-color);
@@ -1192,14 +370,12 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
       font-weight: 800;
       text-align: center;
     }
-
     .matrix-table th.corner {
       background: transparent;
       border: none;
       font-size: 0.76rem;
       color: var(--text-muted);
     }
-
     .m-cell {
       background: #ffffff;
       border: 2px solid var(--border-color);
@@ -1210,46 +386,37 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
       transition: all 0.15s ease;
       user-select: none;
     }
-
     .m-cell:hover {
       border-color: var(--primary);
       transform: translateY(-2px);
     }
-
     .m-cell.paired {
       background: var(--match-soft);
       border-color: var(--match);
       box-shadow: 0 0 0 1px var(--match);
     }
-
     .m-cell.blocking {
       background: var(--danger-soft);
       border-color: var(--danger);
       box-shadow: 0 0 0 2px rgba(225, 29, 72, 0.25);
     }
-
     .m-cell.active-prop {
       background: var(--amber-soft);
       border-color: var(--amber);
     }
-
     .m-cell.rejected {
       background: var(--bg-subtle);
       opacity: 0.52;
     }
-
     .m-cell.rejected .pair-ranks {
       text-decoration: line-through;
     }
-
     .pair-ranks {
       font-size: 1.05rem;
       font-weight: 800;
     }
-
     .r-a { color: var(--primary); }
     .r-b { color: var(--teal); }
-
     .cell-status-label {
       display: block;
       font-size: 0.68rem;
@@ -1257,7 +424,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
       text-transform: uppercase;
       margin-top: 2px;
     }
-
     /* ==========================================================================
        6. ZAKŁADKA 3: TEORIA GRAFÓW (GRAF DWUDZIELNY SVG)
        ========================================================================== */
@@ -1270,42 +436,34 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
       align-items: center;
       justify-content: center;
     }
-
     svg.bipartite-canvas {
       width: 100%;
       height: auto;
       max-height: 430px;
       user-select: none;
     }
-
     .clickable-edge {
       cursor: pointer;
       transition: opacity 0.15s ease, stroke-width 0.15s ease;
     }
-
     .clickable-edge:hover {
       stroke-width: 6 !important;
       opacity: 1 !important;
     }
-
     @keyframes pulseRed {
       0%, 100% { stroke-opacity: 1; stroke-width: 5; }
       50% { stroke-opacity: 0.4; stroke-width: 7.5; }
     }
-
     @keyframes dashMove {
       to { stroke-dashoffset: -24; }
     }
-
     .edge-rogue {
       animation: pulseRed 1.1s infinite ease-in-out;
     }
-
     .edge-proposal-anim {
       stroke-dasharray: 8, 5;
       animation: dashMove 0.7s linear infinite;
     }
-
     /* ==========================================================================
        7. ZAKŁADKA 4: SYMULATOR GALE'A-SHAPLEYA (3 ZSYNCHRONIZOWANE PANELE)
        ========================================================================== */
@@ -1322,31 +480,26 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
       gap: 0.75rem;
       box-shadow: var(--shadow-sm);
     }
-
     .sim-group {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       gap: 0.5rem;
     }
-
     .sim-workspace {
       display: grid;
       grid-template-columns: 1.05fr 1.1fr 1fr;
       gap: 1.1rem;
       align-items: stretch;
     }
-
     @media (max-width: 1250px) {
       .sim-workspace { grid-template-columns: 1fr 1fr; }
       .sim-narrator-col { grid-column: span 2; }
     }
-
     @media (max-width: 820px) {
       .sim-workspace { grid-template-columns: 1fr; }
       .sim-narrator-col { grid-column: span 1; }
     }
-
     .narrator-box {
       padding: 1rem;
       border-radius: var(--radius-md);
@@ -1354,11 +507,9 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
       background: var(--primary-soft);
       margin-bottom: 0.9rem;
     }
-
     .narrator-box.match { border-left-color: var(--match); background: var(--match-soft); }
     .narrator-box.danger { border-left-color: var(--danger); background: var(--danger-soft); }
     .narrator-box.amber { border-left-color: var(--amber); background: var(--amber-soft); }
-
     .formal-box {
       background: #0f172a;
       color: #f8fafc;
@@ -1367,7 +518,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
       margin-bottom: 0.9rem;
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     }
-
     .formal-box-title {
       font-family: sans-serif;
       font-size: 0.74rem;
@@ -1379,7 +529,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
       display: flex;
       justify-content: space-between;
     }
-
     .formal-code {
       color: #38bdf8;
       font-size: 0.95rem;
@@ -1387,51 +536,43 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
       margin-bottom: 0.35rem;
       word-break: break-word;
     }
-
     .formal-desc {
       font-family: sans-serif;
       font-size: 0.82rem;
       color: #cbd5e1;
       line-height: 1.45;
     }
-
     .kpi-grid {
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 0.65rem;
     }
-
     .kpi-card {
       background: var(--bg-subtle);
       border: 1.5px solid var(--border-color);
       border-radius: var(--radius-sm);
       padding: 0.7rem;
     }
-
     .kpi-card.winner {
       background: var(--match-soft);
       border-color: var(--match-border);
     }
-
     .kpi-label {
       font-size: 0.74rem;
       font-weight: 800;
       text-transform: uppercase;
       color: var(--text-secondary);
     }
-
     .kpi-val {
       font-size: 1.35rem;
       font-weight: 900;
       color: var(--text-main);
       margin-top: 0.15rem;
     }
-
     .kpi-sub {
       font-size: 0.74rem;
       color: var(--text-muted);
     }
-
     .pref-lists-two-col {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -1440,7 +581,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
       padding-top: 0.85rem;
       border-top: 1.5px solid var(--bg-muted);
     }
-
     .pref-line {
       font-size: 0.8rem;
       padding: 0.3rem 0.5rem;
@@ -1451,12 +591,10 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
       justify-content: space-between;
       gap: 0.3rem;
     }
-
     .pref-line.highlight {
       outline: 2px solid var(--primary);
       background: var(--primary-soft);
     }
-
     .pref-hit {
       background: #bbf7d0;
       color: #065f46;
@@ -1464,12 +602,10 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
       padding: 0 4px;
       border-radius: 3px;
     }
-
     .pref-cut {
       text-decoration: line-through;
       color: var(--text-muted);
     }
-
     /* ==========================================================================
        8. MODAL POMOCY (GITHUB PAGES W 60 SEKUND) I STOPKA
        ========================================================================== */
@@ -1483,11 +619,9 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
       padding: 1rem;
       z-index: 100;
     }
-
     .modal-backdrop.open {
       display: flex;
     }
-
     .modal-box {
       background: var(--bg-surface);
       border-radius: var(--radius-lg);
@@ -1497,17 +631,14 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
       box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.25);
       border: 1.5px solid var(--border-color);
     }
-
     .step-list {
       margin: 1rem 0;
       padding-left: 1.35rem;
     }
-
     .step-list li {
       margin-bottom: 0.6rem;
       font-size: 0.94rem;
     }
-
     footer {
       background: var(--bg-surface);
       border-top: 1.5px solid var(--border-color);
@@ -1516,7 +647,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
       font-size: 0.82rem;
       color: var(--text-secondary);
     }
-
     kbd {
       background: var(--bg-subtle);
       border: 1px solid var(--border-strong);
@@ -1525,7 +655,32 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
       font-family: monospace;
       font-weight: 700;
     }
-  </style>
+ 
+.guide{max-width:970px;margin:0 auto 1.3rem;line-height:1.55}
+.guide h2{font-size:clamp(1.3rem,3vw,1.9rem);letter-spacing:-.03em}
+.guide p{margin:.45rem 0}
+.prefs,.walk{display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin:1rem 0}
+.prefs div{background:#eef2ff;color:#33338b;border-radius:12px;padding:1rem}
+.prefs div+div{background:#e2f6f3;color:#075c55}
+.prefs b{display:block;margin-bottom:.3rem}
+.walk{grid-template-columns:2fr 3fr;align-items:center}
+.walk svg{width:100%;height:auto}
+.walk h3{margin:.4rem 0;font-size:1.2rem}
+#stepLabel{color:#4338ca;font-weight:700;font-size:.88rem}
+.actions{display:flex;flex-wrap:wrap;gap:.55rem;align-items:center}
+details{margin:.85rem 0;line-height:1.55}
+summary{cursor:pointer;font-weight:700;color:#3730a3}
+#tab-4 .card,.grid-2>*,.sim-group{min-width:0}
+#tab-4 .card-header,.sim-group,.card-header,.topbar,.top-actions{flex-wrap:wrap}
+#tab-4 select{max-width:100%}
+#story{margin:0 0 1rem;line-height:1.5}
+#story strong{display:block;color:#3730a3}
+#check{overflow:auto}
+#check table{width:100%;text-align:left;border-collapse:collapse;font-size:.9rem}
+#check td,#check th{padding:.45rem;border-bottom:1px solid #d6e0ef}
+#check tr:nth-child(even){background:#f1f5f9}
+@media(max-width:680px){.prefs,.walk{grid-template-columns:1fr;gap:.45rem}.walk svg{max-width:290px;margin:auto}.guide{padding:.9rem}.top-actions button{font-size:.77rem}.formula-pill{white-space:normal;overflow-wrap:anywhere}.sim-group{flex-wrap:wrap}header{position:static}}
+</style>
 </head>
 <body>
   <!-- ========================================================================
@@ -1536,131 +691,46 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
       <div class="brand">
         <div class="brand-logo">GS · 1962</div>
         <div>
-          <h1>Algorytm Gale’a–Shapleya (Stabilne Dopasowania)</h1>
-          <p>Interaktywny wykład: od teorii relacji i grafów po symulator na żywo</p>
+<h1>Algorytm Gale’a–Shapleya</h1><p>Jak dobrać pary, gdy każdy ma własny ranking?</p>
         </div>
       </div>
-
       <div class="top-actions">
         <button id="btn-projector" title="Powiększ czcionkę i zwiększ kontrast na rzutnik">
-          Tryb Rzutnika / Większy tekst
+          Większy tekst
         </button>
-        <button id="btn-gh-help" title="Instrukcja darmowego hostingu na GitHub Pages">
-          Jak wdrożyć na GitHub Pages w 60 sekund
-        </button>
+<button onclick="switchTab('tab-4')">Uruchom symulator →</button>
         <button id="btn-download-html" class="btn-match" title="Zapisz aplikację jako samodzielny plik index.html">
-          ⬇ Pobierz index.html
+          Pobierz offline
         </button>
       </div>
     </div>
-
     <!-- 4 ZAKŁADKI PROWADZĄCE PREZENTACJĘ KROK PO KROKU -->
     <nav class="tabs-nav" role="tablist">
-      <button class="tab-btn active" data-tab="tab-1">1. O co chodzi? (Przykłady)</button>
-      <button class="tab-btn" data-tab="tab-2">2. Teoria Relacji i Macierze</button>
-      <button class="tab-btn" data-tab="tab-3">3. Teoria Grafów (Graf Dwudzielny)</button>
-      <button class="tab-btn" data-tab="tab-4">4. Symulator Algorytmu na Żywo</button>
+<button class="tab-btn active" data-tab="tab-1">1. Pierwsze dwie pary</button><button class="tab-btn" data-tab="tab-2">2. Rankingi i macierz</button><button class="tab-btn" data-tab="tab-3">3. Graf dwudzielny</button><button class="tab-btn" data-tab="tab-4">4. Symulator</button>
     </nav>
   </header>
-
   <main>
     <!-- ======================================================================
          ZAKŁADKA 1: O CO CHODZI? (INTUICJA I PRAKTYCZNE PRZYKŁADY)
          ====================================================================== -->
     <section id="tab-1" class="tab-section active">
-      <div class="hero-banner">
-        <h2>Dlaczego zwykłe „kto pierwszy, ten lepszy” niszczy dopasowania?</h2>
-        <p>
-          Wyobraź sobie, że łączysz w pary dwie grupy ludzi lub instytucji (np. lekarzy i szpitale). Gdybyśmy przydzielali miejsca losowo albo według kolejności zgłoszeń, szybko powstałby chaos: <strong>dwie osoby z różnych par odkryłyby, że wolą siebie nawzajem bardziej niż swoich obecnych partnerów — i porzuciłyby system, by związać się prywatnie.</strong> Algorytm Gale’a–Shapleya (Nagroda Nobla z ekonomii w 2012 r.) rozwiązuje ten problem raz na zawsze.
-        </p>
-      </div>
+<div class="card guide">
+<h2>Ania i Basia chcą tańczyć z Adamem. Kogo wybierze Adam?</h2>
+<p>Na kursie tańca tworzymy dwie pary. Ania i Basia zapraszają, Adam i Bartek odpowiadają. Każdy zapisuje, z kim chce tańczyć w pierwszej i drugiej kolejności. Każdy woli dowolną osobę ze swojej listy od pozostania bez pary.</p>
+<div class="prefs"><div><b>Kto zaprasza?</b>Ania &nbsp; 1. Adam &nbsp; 2. Bartek<br>Basia &nbsp; 1. Adam &nbsp; 2. Bartek</div><div><b>Kto odpowiada?</b>Adam &nbsp; 1. Basia &nbsp; 2. Ania<br>Bartek &nbsp; 1. Ania &nbsp; 2. Basia</div></div>
+<div class="walk"><svg id="mini" viewBox="0 0 320 144" role="img" aria-label="Zaproszenia i przyjęte pary"></svg>
+<div aria-live="polite"><div id="stepLabel"></div><h3 id="stepTitle"></h3><p id="stepBody"></p><div class="actions"><button id="backMini">← Wstecz</button><button class="btn-primary" id="nextMini">Dalej →</button></div></div></div>
+<details><summary>Jak wyjaśnić algorytm własnymi słowami?</summary>
+<p>„Każda osoba bez pary po lewej zaprasza pierwszą osobę, której jeszcze nie pytała. Po prawej każdy zachowuje najlepszą dotychczasową propozycję. Może więc wycofać wcześniejsze »tak«. Kto zostaje bez pary, w kolejnej rundzie próbuje dalej. Kończymy, gdy wszyscy mają parę.”</p>
+<p>To <b>odroczona akceptacja</b>. Ostateczna decyzja zapada dopiero na końcu. Odrzucenie jest ostateczne od razu, bo osoba odpowiadająca z czasem może tylko zachować swój wybór lub go poprawić.</p></details>
+<details><summary>Co by się stało, gdyby decydowała kolejność zgłoszeń?</summary><p>Załóżmy, że Adam przyjął pierwsze zaproszenie od Ani i nie może zmienić decyzji. Basia tańczy z Bartkiem. Basia woli Adama, a Adam woli Basię. To <b>para blokująca</b>. Takie dwie osoby miałyby powód, by zmienić przydział.</p></details>
+<div class="actions"><button class="btn-primary" onclick="switchTab('tab-4')">Przećwicz na czterech parach →</button><button onclick="switchTab('tab-2')">Jak czytać rankingi?</button></div></div>
+<div class="grid-3">
+<div class="card"><h3>Szkoły</h3><p>Wyobraź sobie szkołę z dwoma miejscami. Przy trzech zgłoszeniach zachowuje ona dwie osoby z najwyższym pierwszeństwem. Jeśli później zgłosi się ktoś z wyższym priorytetem, jedna z osób może stracić miejsce i spróbować w kolejnej szkole.</p></div>
+<div class="card"><h3>Rezydentury lekarskie</h3><p>W amerykańskim <a href="https://www.nrmp.org/intro-to-the-match/how-matching-algorithm-works/">programie NRMP</a> kandydaci wskazują preferowane programy, a programy porządkują kandydatów. Propozycje rozpoczynają kandydaci. W symulatorze dla uproszczenia każdy szpital ma jedno miejsce.</p></div>
+<div class="card"><h3>Rekomendacje w Hinge</h3><p>Funkcja <a href="https://help.hinge.co/hc/en-us/articles/360011233073-What-is-Most-Compatible">Most Compatible</a> podpowiada, kogo warto poznać. Użytkownicy sami decydują o kontakcie. Taka rekomendacja nie gwarantuje stabilnego podziału wszystkich osób na pary.</p></div></div>
 
-      <div class="grid-3">
-        <!-- Karta 1: Hinge -->
-        <div class="card">
-          <div class="example-card-icon" style="background: #fce7f3; color: #be185d;">♥</div>
-          <div class="card-header" style="margin-bottom: 0.6rem; padding-bottom: 0.5rem;">
-            <span class="card-title">Aplikacja randkowa Hinge</span>
-            <span class="badge badge-primary">Most Compatible</span>
-          </div>
-          <p style="font-size: 0.94rem; color: var(--text-secondary); margin-bottom: 0.75rem;">
-            Algorytm Hinge codziennie wskazuje jedną osobę jako <strong>„Najbardziej Dopasowaną” (Most Compatible)</strong>. Zamiast łączyć ze sobą dwie najpopularniejsze osoby (co zostawia resztę bez szans), aplikacja przewiduje wzajemne gusta obu stron.
-          </p>
-          <div class="callout" style="margin-top: auto; padding: 0.75rem;">
-            <strong>Cel:</strong> Zaproponować parę, w której żadna ze stron nie ma lepszej, wzajemnej alternatywy obok.
-          </div>
-        </div>
-
-        <!-- Karta 2: NRMP USA -->
-        <div class="card">
-          <div class="example-card-icon" style="background: #e0e7ff; color: #3730a3;">+</div>
-          <div class="card-header" style="margin-bottom: 0.6rem; padding-bottom: 0.5rem;">
-            <span class="card-title">System NRMP w USA</span>
-            <span class="badge badge-teal">Szpitale i Lekarze</span>
-          </div>
-          <p style="font-size: 0.94rem; color: var(--text-secondary); margin-bottom: 0.75rem;">
-            Co roku ponad <strong>40 000 absolwentów medycyny</strong> w USA aplikuje na rezydenturę do tysięcy szpitali. Przed wprowadzeniem algorytmu szpitale składały oferty coraz wcześniej (nawet 2 lata przed dyplomem!), a lekarze zrywali umowy, gdy pojawiła się lepsza oferta.
-          </p>
-          <div class="callout" style="margin-top: auto; padding: 0.75rem;">
-            <strong>Efekt:</strong> Od lat 50. XX w. rynek rezydentur działa bez czarnego rynku i zrywania kontraktów.
-          </div>
-        </div>
-
-        <!-- Karta 3: Rekrutacja do liceów -->
-        <div class="card">
-          <div class="example-card-icon" style="background: #dcfce7; color: #15803d;">★</div>
-          <div class="card-header" style="margin-bottom: 0.6rem; padding-bottom: 0.5rem;">
-            <span class="card-title">Rekrutacja do liceów</span>
-            <span class="badge badge-match">Uczniowie i Szkoły</span>
-          </div>
-          <p style="font-size: 0.94rem; color: var(--text-secondary); margin-bottom: 0.75rem;">
-            Uczniowie układają listę wymarzonych liceów (od 1. do ostatniego wyboru), a szkoły szeregują kandydatów według punktów z egzaminu ósmoklasisty. System przydziela miejsca tak, by uczeń z wyższym wynikiem nie został poza szkołą, do której dostał się ktoś słabszy.
-          </p>
-          <div class="callout" style="margin-top: auto; padding: 0.75rem;">
-            <strong>Sprawiedliwość:</strong> Eliminacja „uzasadnionej zazdrości” między kandydatami.
-          </div>
-        </div>
-      </div>
-
-      <!-- Interaktywny mikro-przykład pojęcia STABILNOŚCI -->
-      <div class="card" style="margin-top: 1.25rem;">
-        <div class="card-header">
-          <span class="card-title">Złota Definicja: Co to znaczy, że dopasowanie jest STABILNE?</span>
-          <span class="badge badge-danger">Klucz do całego wykładu</span>
-        </div>
-
-        <p style="font-size: 1rem; margin-bottom: 0.9rem;">
-          Dopasowanie nazywamy <strong>stabilnym</strong> wtedy i tylko wtedy, gdy <strong>NIE istnieje żadna „para blokująca” (rogue couple)</strong> — czyli para osób nieprzypisanych do siebie, z których <em>oboje</em> woleliby być ze sobą nawzajem niż ze swoimi obecnymi partnerami.
-        </p>
-
-        <div class="stability-demo-box">
-          <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; margin-bottom: 0.85rem;">
-            <div>
-              <strong>Kliknij przycisk, aby porównać dwa scenariusze dla 2 par (Ania, Basia oraz Adam, Bartek):</strong>
-              <div style="font-size: 0.86rem; color: var(--text-secondary);">
-                Gusta: <strong>Ania</strong> woli Adama od Bartka. <strong>Basia</strong> woli Bartka od Adama. <strong>Adam</strong> woli Anię od Basi. <strong>Bartek</strong> woli Basię od Ani.
-              </div>
-            </div>
-            <div style="display: flex; gap: 0.5rem;">
-              <button id="btn-demo-unstable" class="btn-active-toggle">Pokaż układ NIESTABILNY</button>
-              <button id="btn-demo-stable">Pokaż układ STABILNY</button>
-            </div>
-          </div>
-
-          <div id="stability-demo-output" class="callout danger" style="margin-top: 0;">
-            <strong>❌ Układ NIESTABILNY: (Ania + Bartek) oraz (Basia + Adam)</strong><br>
-            Dlaczego to nie przetrwa? Spójrz na <strong>Anię</strong> i <strong>Adama</strong>: oboje zostali przypisani do swojego 2. wyboru. Oboje wolą siebie nawzajem bardziej niż swoich obecnych partnerów! Ania i Adam tworzą <strong>parę blokującą</strong> — zrywają obecne pary i uciekają razem.
-          </div>
-        </div>
-
-        <div style="margin-top: 1.15rem; display: flex; justify-content: flex-end;">
-          <button class="btn-primary" onclick="switchTab('tab-2')">
-            Dalej: Zobacz zapis matematyczny (Teoria Relacji i Macierze) →
-          </button>
-        </div>
-      </div>
     </section>
-
     <!-- ======================================================================
          ZAKŁADKA 2: TEORIA RELACJI I MACIERZE PREFERENCJI
          ====================================================================== -->
@@ -1672,26 +742,20 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
             <span class="card-title">A. Teoria Relacji: Jak zapisać gusta matematycznie?</span>
             <span class="badge badge-primary">Ścisły porządek liniowy</span>
           </div>
-
           <p style="font-size: 0.95rem; margin-bottom: 0.85rem;">
-            Mamy dwa rozłączne zbiory uczestników: <span class="formula-pill">A = {Ania, Basia, Celina, Daria}</span> oraz <span class="formula-pill">B = {Adam, Bartek, Cezary, Dawid}</span>. Każda osoba z <strong>A</strong> posiada własną relację preferencji <span class="formula-pill">≻</span> na zbiorze <strong>B</strong>.
+Teraz zmieniamy rankingi i zwiększamy grupy do czterech osób. A = {Ania, Basia, Celina, Daria}, B = {Adam, Bartek, Cezary, Dawid}. Każdy porządkuje wszystkie osoby z drugiej grupy bez remisów. Ranga 1 oznacza pierwszy wybór.
           </p>
-
           <div class="callout" style="margin-top: 0; margin-bottom: 1rem;">
-            <strong>Jak czytać symbol <span class="formula-pill">Adam ≻<sub>Ania</sub> Bartek</span> ?</strong><br>
-            Czytamy to jako: <em>„Ania ściśle woli Adama od Bartka”</em> (Adam stoi wyżej na liście priorytetów Ani niż Bartek).
+<strong>Bartek ≻<sub>Ania</sub> Adam</strong><br>Ania woli Bartka od Adama. Ma na liście kolejno Bartka, Adama, Cezarego i Dawida. Znak ≻ czytamy „jest wyżej na liście”, a mały podpis mówi, czyją listę czytamy.
           </div>
-
           <p style="font-size: 0.9rem; font-weight: 700; color: var(--text-secondary); margin-bottom: 0.5rem;">
-            Kliknij poniższe 3 aksjomaty, aby zobaczyć, dlaczego lista preferencji musi być spójna:
+Każde dwie różne opcje da się porównać i jedna zawsze wygrywa. To warunek zupełności dla różnych opcji. Sprawdź też trzy własności porządku.
           </p>
-
           <div class="axiom-pills">
             <button class="axiom-btn active" data-axiom="irreflexive">1. Przeciwzwrotność</button>
             <button class="axiom-btn" data-axiom="asymmetric">2. Asymetria</button>
             <button class="axiom-btn" data-axiom="transitive">3. Przechodniość</button>
           </div>
-
           <div class="axiom-stage" id="axiom-stage">
           <div style="font-weight: 800; font-size: 1.02rem; color: var(--primary); margin-bottom: 0.4rem;">1. Przeciwzwrotność (Irreflexivity)</div>
           <div style="margin-bottom: 0.65rem;"><span class="formula-pill">∀ x ∈ B, ¬(x ≻_Ania x)</span></div>
@@ -1699,115 +763,22 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
           <p style="font-size: 0.9rem; color: var(--text-secondary);">Ania nie może powiedzieć: „Wolę Adama bardziej niż Adama”. Każda pozycja na liście rankingowej jest unikalna — nie ma remisów (ścisły porządek).</p>
         </div>
         </div>
-
         <!-- PRAWA KOLUMNA: INTERAKTYWNA MACIERZ PREFERENCJI 4x4 -->
         <div class="card">
           <div class="card-header">
             <span class="card-title">B. Interaktywna Macierz Preferencji 4×4</span>
             <button id="btn-t2-clear" style="font-size: 0.78rem; padding: 0.3rem 0.6rem;">Wyczyść pary</button>
           </div>
-
           <p style="font-size: 0.9rem; color: var(--text-secondary); margin-bottom: 0.75rem;">
             Każda komórka zawiera parę rang <strong style="color: var(--primary);">(r<sub>A</sub></strong>, <strong style="color: var(--teal);">r<sub>B</sub>)</strong> — np. <span class="formula-pill">(1, 3)</span> oznacza: <em>„on jest u niej na 1. miejscu, a ona u niego na 3. miejscu”</em>. <strong>Kliknij 4 komórki</strong>, aby ułożyć własne pary i sprawdzić stabilność!
           </p>
-
-          <table class="matrix-table" id="t2-matrix">
-          <thead>
-            <tr>
-              <th class="corner">A \ B</th>
-              <th>Adam</th><th>Bartek</th><th>Cezary</th><th>Dawid</th>
-            </tr>
-          </thead>
-          <tbody>
-        <tr><th>Ania</th>
-              <td class="m-cell paired" data-l="0" data-r="0">
-                <div class="pair-ranks">(<span class="r-a">2</span>, <span class="r-b">1</span>)</div>
-                <span class="cell-status-label">PARA</span>
-              </td>
-            
-              <td class="m-cell blocking" data-l="0" data-r="1">
-                <div class="pair-ranks">(<span class="r-a">1</span>, <span class="r-b">3</span>)</div>
-                <span class="cell-status-label">BLOKUJĄCA!</span>
-              </td>
-            
-              <td class="m-cell" data-l="0" data-r="2">
-                <div class="pair-ranks">(<span class="r-a">3</span>, <span class="r-b">1</span>)</div>
-                <span class="cell-status-label">Kliknij</span>
-              </td>
-            
-              <td class="m-cell" data-l="0" data-r="3">
-                <div class="pair-ranks">(<span class="r-a">4</span>, <span class="r-b">2</span>)</div>
-                <span class="cell-status-label">Kliknij</span>
-              </td>
-            </tr><tr><th>Basia</th>
-              <td class="m-cell" data-l="1" data-r="0">
-                <div class="pair-ranks">(<span class="r-a">3</span>, <span class="r-b">2</span>)</div>
-                <span class="cell-status-label">Kliknij</span>
-              </td>
-            
-              <td class="m-cell paired" data-l="1" data-r="1">
-                <div class="pair-ranks">(<span class="r-a">1</span>, <span class="r-b">4</span>)</div>
-                <span class="cell-status-label">PARA</span>
-              </td>
-            
-              <td class="m-cell" data-l="1" data-r="2">
-                <div class="pair-ranks">(<span class="r-a">2</span>, <span class="r-b">3</span>)</div>
-                <span class="cell-status-label">Kliknij</span>
-              </td>
-            
-              <td class="m-cell" data-l="1" data-r="3">
-                <div class="pair-ranks">(<span class="r-a">4</span>, <span class="r-b">1</span>)</div>
-                <span class="cell-status-label">Kliknij</span>
-              </td>
-            </tr><tr><th>Celina</th>
-              <td class="m-cell" data-l="2" data-r="0">
-                <div class="pair-ranks">(<span class="r-a">1</span>, <span class="r-b">3</span>)</div>
-                <span class="cell-status-label">Kliknij</span>
-              </td>
-            
-              <td class="m-cell blocking" data-l="2" data-r="1">
-                <div class="pair-ranks">(<span class="r-a">2</span>, <span class="r-b">1</span>)</div>
-                <span class="cell-status-label">BLOKUJĄCA!</span>
-              </td>
-            
-              <td class="m-cell paired" data-l="2" data-r="2">
-                <div class="pair-ranks">(<span class="r-a">4</span>, <span class="r-b">2</span>)</div>
-                <span class="cell-status-label">PARA</span>
-              </td>
-            
-              <td class="m-cell" data-l="2" data-r="3">
-                <div class="pair-ranks">(<span class="r-a">3</span>, <span class="r-b">4</span>)</div>
-                <span class="cell-status-label">Kliknij</span>
-              </td>
-            </tr><tr><th>Daria</th>
-              <td class="m-cell" data-l="3" data-r="0">
-                <div class="pair-ranks">(<span class="r-a">3</span>, <span class="r-b">4</span>)</div>
-                <span class="cell-status-label">Kliknij</span>
-              </td>
-            
-              <td class="m-cell blocking" data-l="3" data-r="1">
-                <div class="pair-ranks">(<span class="r-a">2</span>, <span class="r-b">2</span>)</div>
-                <span class="cell-status-label">BLOKUJĄCA!</span>
-              </td>
-            
-              <td class="m-cell" data-l="3" data-r="2">
-                <div class="pair-ranks">(<span class="r-a">1</span>, <span class="r-b">4</span>)</div>
-                <span class="cell-status-label">Kliknij</span>
-              </td>
-            
-              <td class="m-cell paired" data-l="3" data-r="3">
-                <div class="pair-ranks">(<span class="r-a">4</span>, <span class="r-b">3</span>)</div>
-                <span class="cell-status-label">PARA</span>
-              </td>
-            </tr></tbody></table>
-
+          <table class="matrix-table" id="t2-matrix"></table>
           <div id="t2-feedback" class="callout danger" style="margin-top: 0.9rem;">
             <strong>⚠️ Wykryto 3 parę blokującą!</strong><br>
             Spójrz na komórkę <strong>(Ania, Bartek)</strong>: <strong>Ania</strong> woli Bartek (ranga #1) od obecnego partnera (Adam), a <strong>Bartek</strong> woli Ania (ranga #3) od obecnej partnerki (Basia). Formalnie: <span class="formula-pill">Bartek ≻_Ania Adam ∧ Ania ≻_Bartek Basia</span>.
           </div>
         </div>
       </div>
-
       <div style="margin-top: 1.15rem; display: flex; justify-content: space-between;">
         <button onclick="switchTab('tab-1')">← Wróć do Przykładów</button>
         <button class="btn-primary" onclick="switchTab('tab-3')">
@@ -1815,7 +786,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
         </button>
       </div>
     </section>
-
     <!-- ======================================================================
          ZAKŁADKA 3: TEORIA GRAFÓW (GRAF DWUDZIELNY SVG)
          ====================================================================== -->
@@ -1830,117 +800,48 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
               <button id="btn-t3-clear" style="font-size: 0.78rem; padding: 0.3rem 0.6rem;">Wyczyść krawędzie</button>
             </div>
           </div>
-
           <p style="font-size: 0.88rem; color: var(--text-secondary); margin-bottom: 0.65rem;">
             <strong>Kliknij dowolną szarą linię (krawędź)</strong> między osobami, aby dodać ją do skojarzenia <strong>M</strong> (kolor zielony). Jeśli układ będzie niestabilny, zobaczysz pulsującą <strong style="color: var(--danger);">czerwoną krawędź blokującą</strong>!
           </p>
-
           <div class="graph-stage">
-            <svg id="t3-svg" class="bipartite-canvas" viewBox="0 0 540 400">
-          <text x="125" y="26" text-anchor="middle" font-size="13" font-weight="800" fill="#4338ca">ZBIÓR A (Wierzchołki)</text>
-          <text x="415" y="26" text-anchor="middle" font-size="13" font-weight="800" fill="#0f766e">ZBIÓR B (Wierzchołki)</text>
-        
-              <line x1="125" y1="70" x2="415" y2="70" stroke="#059669" stroke-width="5" opacity="1" class="clickable-edge" data-l="0" data-r="0"></line>
-            
-              <line x1="125" y1="70" x2="415" y2="160" stroke="#e11d48" stroke-width="4.5" opacity="1" stroke-dasharray="8,5" class="clickable-edge edge-rogue" data-l="0" data-r="1"></line>
-            
-              <line x1="125" y1="70" x2="415" y2="250" stroke="#cbd5e1" stroke-width="2" opacity="0.55" class="clickable-edge" data-l="0" data-r="2"></line>
-            
-              <line x1="125" y1="70" x2="415" y2="340" stroke="#cbd5e1" stroke-width="2" opacity="0.55" class="clickable-edge" data-l="0" data-r="3"></line>
-            
-              <line x1="125" y1="160" x2="415" y2="70" stroke="#cbd5e1" stroke-width="2" opacity="0.55" class="clickable-edge" data-l="1" data-r="0"></line>
-            
-              <line x1="125" y1="160" x2="415" y2="160" stroke="#059669" stroke-width="5" opacity="1" class="clickable-edge" data-l="1" data-r="1"></line>
-            
-              <line x1="125" y1="160" x2="415" y2="250" stroke="#cbd5e1" stroke-width="2" opacity="0.55" class="clickable-edge" data-l="1" data-r="2"></line>
-            
-              <line x1="125" y1="160" x2="415" y2="340" stroke="#cbd5e1" stroke-width="2" opacity="0.55" class="clickable-edge" data-l="1" data-r="3"></line>
-            
-              <line x1="125" y1="250" x2="415" y2="70" stroke="#cbd5e1" stroke-width="2" opacity="0.55" class="clickable-edge" data-l="2" data-r="0"></line>
-            
-              <line x1="125" y1="250" x2="415" y2="160" stroke="#e11d48" stroke-width="4.5" opacity="1" stroke-dasharray="8,5" class="clickable-edge edge-rogue" data-l="2" data-r="1"></line>
-            
-              <line x1="125" y1="250" x2="415" y2="250" stroke="#059669" stroke-width="5" opacity="1" class="clickable-edge" data-l="2" data-r="2"></line>
-            
-              <line x1="125" y1="250" x2="415" y2="340" stroke="#cbd5e1" stroke-width="2" opacity="0.55" class="clickable-edge" data-l="2" data-r="3"></line>
-            
-              <line x1="125" y1="340" x2="415" y2="70" stroke="#cbd5e1" stroke-width="2" opacity="0.55" class="clickable-edge" data-l="3" data-r="0"></line>
-            
-              <line x1="125" y1="340" x2="415" y2="160" stroke="#e11d48" stroke-width="4.5" opacity="1" stroke-dasharray="8,5" class="clickable-edge edge-rogue" data-l="3" data-r="1"></line>
-            
-              <line x1="125" y1="340" x2="415" y2="250" stroke="#cbd5e1" stroke-width="2" opacity="0.55" class="clickable-edge" data-l="3" data-r="2"></line>
-            
-              <line x1="125" y1="340" x2="415" y2="340" stroke="#059669" stroke-width="5" opacity="1" class="clickable-edge" data-l="3" data-r="3"></line>
-            
-            <rect x="30" y="50" width="115" height="40" rx="20" fill="#ecfdf5" stroke="#059669" stroke-width="2.5"></rect>
-            <text x="88" y="75" text-anchor="middle" font-size="14" font-weight="800" fill="#0f172a">Ania</text>
-          
-            <rect x="30" y="140" width="115" height="40" rx="20" fill="#ecfdf5" stroke="#059669" stroke-width="2.5"></rect>
-            <text x="88" y="165" text-anchor="middle" font-size="14" font-weight="800" fill="#0f172a">Basia</text>
-          
-            <rect x="30" y="230" width="115" height="40" rx="20" fill="#ecfdf5" stroke="#059669" stroke-width="2.5"></rect>
-            <text x="88" y="255" text-anchor="middle" font-size="14" font-weight="800" fill="#0f172a">Celina</text>
-          
-            <rect x="30" y="320" width="115" height="40" rx="20" fill="#ecfdf5" stroke="#059669" stroke-width="2.5"></rect>
-            <text x="88" y="345" text-anchor="middle" font-size="14" font-weight="800" fill="#0f172a">Daria</text>
-          
-            <rect x="395" y="50" width="115" height="40" rx="20" fill="#ecfdf5" stroke="#059669" stroke-width="2.5"></rect>
-            <text x="452" y="75" text-anchor="middle" font-size="14" font-weight="800" fill="#0f172a">Adam</text>
-          
-            <rect x="395" y="140" width="115" height="40" rx="20" fill="#ecfdf5" stroke="#059669" stroke-width="2.5"></rect>
-            <text x="452" y="165" text-anchor="middle" font-size="14" font-weight="800" fill="#0f172a">Bartek</text>
-          
-            <rect x="395" y="230" width="115" height="40" rx="20" fill="#ecfdf5" stroke="#059669" stroke-width="2.5"></rect>
-            <text x="452" y="255" text-anchor="middle" font-size="14" font-weight="800" fill="#0f172a">Cezary</text>
-          
-            <rect x="395" y="320" width="115" height="40" rx="20" fill="#ecfdf5" stroke="#059669" stroke-width="2.5"></rect>
-            <text x="452" y="345" text-anchor="middle" font-size="14" font-weight="800" fill="#0f172a">Dawid</text>
-          </svg>
+            <svg id="t3-svg" class="bipartite-canvas" viewBox="0 0 540 400"></svg>
           </div>
-
           <div style="display: flex; flex-wrap: wrap; gap: 1rem; font-size: 0.8rem; font-weight: 700; margin-top: 0.65rem; color: var(--text-secondary);">
             <span>🟢 Zielona = Krawędź w skojarzeniu M</span>
             <span>🔴 Czerwona przerywana = Para blokująca (błąd stabilności)</span>
             <span>⚪ Szara = Możliwa krawędź ze zbioru E</span>
           </div>
         </div>
-
         <!-- PRAWA KOLUMNA: SŁOWNIK POJĘĆ TEORII GRAFÓW + ANALIZA NA ŻYWO -->
         <div class="card">
           <div class="card-header">
             <span class="card-title">Słownik Teorii Grafów i Diagnoza na Żywo</span>
             <span class="badge badge-teal" id="t3-status-badge">4 / 4 par w skojarzeniu M</span>
           </div>
-
           <div id="t3-diagnosis" class="callout danger" style="margin-top: 0; margin-bottom: 1rem;">
             <strong>🔴 Graf zawiera 3 krawędź blokującą!</strong><br>
             Czerwona linia <strong>(Ania — Bartek)</strong> nie należy do zielonego skojarzenia M, ale oba wierzchołki wolą siebie nawzajem bardziej niż swoich obecnych sąsiadów. Kliknij czerwoną linię, aby ją włączyć do skojarzenia M!
           </div>
-
           <div style="display: flex; flex-direction: column; gap: 0.75rem; font-size: 0.92rem;">
             <div style="background: var(--bg-subtle); padding: 0.8rem; border-radius: var(--radius-sm); border: 1px solid var(--border-color);">
-              <strong>1. Wierzchołki rozłączne (V = A ∪ B, A ∩ B = ∅):</strong><br>
+              <strong>1. Dwie grupy wierzchołków (V = A ∪ B, A ∩ B = ∅):</strong><br>
               Kropki po lewej (zbiór <strong>A</strong>) i po prawej (zbiór <strong>B</strong>). Wewnątrz zbioru A nie ma żadnych połączeń (Ania nie łączy się z Basią).
             </div>
-
             <div style="background: var(--bg-subtle); padding: 0.8rem; border-radius: var(--radius-sm); border: 1px solid var(--border-color);">
               <strong>2. Krawędzie (E ⊆ A × B):</strong><br>
               Wszystkie dopuszczalne pary. W pełnym grafie 4×4 mamy 4 × 4 = <strong>16 krawędzi</strong>.
             </div>
-
             <div style="background: var(--bg-subtle); padding: 0.8rem; border-radius: var(--radius-sm); border: 1px solid var(--border-color);">
               <strong>3. Skojarzenie (Matching M ⊆ E):</strong><br>
-              Taki podzbiór zielonych linii, w którym <strong>żaden wierzchołek nie dotyka dwóch zielonych linii naraz</strong> (stopień wierzchołka ≤ 1 — monogamia/jedno miejsce na rezydenturze).
+              Taki podzbiór zielonych linii, w którym <strong>żaden wierzchołek nie dotyka dwóch zielonych linii naraz</strong> (stopień wierzchołka ≤ 1 — jedna para na osobę).
             </div>
-
             <div style="background: var(--bg-subtle); padding: 0.8rem; border-radius: var(--radius-sm); border: 1px solid var(--border-color);">
               <strong>4. Krawędź blokująca (e = (a, b) ∉ M):</strong><br>
-              Szara krawędź poza skojarzeniem M, na której końcach stoją wierzchołki <strong>a</strong> i <strong>b</strong> wolące siebie nawzajem od swoich obecnych sąsiadów w M.
+              Krawędź poza skojarzeniem M, na której końcach stoją wierzchołki <strong>a</strong> i <strong>b</strong> wolące siebie nawzajem od swoich obecnych sąsiadów w M.
             </div>
           </div>
         </div>
       </div>
-
       <div style="margin-top: 1.15rem; display: flex; justify-content: space-between;">
         <button onclick="switchTab('tab-2')">← Wróć do Relacji i Macierzy</button>
         <button class="btn-primary" onclick="switchTab('tab-4')">
@@ -1948,7 +849,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
         </button>
       </div>
     </section>
-
     <!-- ======================================================================
          ZAKŁADKA 4: SYMULATOR ALGORYTMU NA ŻYWO (3 PANELE)
          ====================================================================== -->
@@ -1958,28 +858,25 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
         <div class="sim-group">
           <label for="sim-scenario" style="font-weight: 800; font-size: 0.85rem;">Scenariusz:</label>
           <select id="sim-scenario">
-            <option value="hinge">1) Hinge (Randki 4×4)</option>
-            <option value="nrmp">2) NRMP USA (Szpitale i Lekarze 4×4)</option>
-            <option value="schools">3) Rekrutacja (Uczniowie i Licea 4×4)</option>
+<option value="hinge">Dobieranie par 4 × 4</option>
+<option value="nrmp">Lekarze i szpitale 4 × 4</option>
+            <option value="schools">Uczniowie i licea 4 × 4</option><option value="two">Dwa stabilne wyniki</option>
           </select>
-
-          <button id="btn-sim-swap" title="Zamień, kto komu składa propozycje, aby udowodnić Optymalność Strony Proponującej">
+<button id="btn-sim-swap" title="Sprawdź, czy zmieni się wynik">
             Zamień stronę proponującą (A ↔ B)
           </button>
-
           <button id="btn-sim-shuffle" title="Wylosuj nowe listy preferencji">
-            Losuj gusta
+Losuj rankingi
           </button>
         </div>
-
         <div class="sim-group">
           <button id="btn-sim-reset" disabled="">Resetuj</button>
           <button id="btn-sim-prev" disabled="">← Wstecz</button>
           <button id="btn-sim-next" class="btn-primary">Krok dalej →</button>
-          <button id="btn-sim-auto">Auto-odtwarzanie</button>
+          <button id="btn-sim-auto">Auto-odtwarzanie</button><button id="finish">Pokaż wynik</button>
         </div>
       </div>
-
+<div id="story" class="callout" aria-live="polite"></div><details id="check" hidden><summary>Sprawdź wszystkie 12 niewybranych par</summary><div id="checks"></div></details>
       <!-- 3 ZSYNCHRONIZOWANE PANELE -->
       <div class="sim-workspace">
         <!-- PANEL 1: ANIMOWANY GRAF DWUDZIELNY SVG -->
@@ -1993,65 +890,15 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
               Najedź kursorem na dowolną osobę, aby podświetlić jej listę priorytetów (#1–#4) bezpośrednio na grafie.
             </p>
             <div class="graph-stage">
-              <svg id="sim-svg" class="bipartite-canvas" viewBox="0 0 500 390">
-          <defs>
-            <marker id="sim-arrow-amber" viewBox="0 0 10 10" refX="26" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-              <path d="M 0 1 L 10 5 L 0 9 z" fill="#d97706"></path>
-            </marker>
-          </defs>
-          <text x="115" y="24" text-anchor="middle" font-size="12" font-weight="800" fill="#4338ca">STRONA A (Proponują)</text>
-          <text x="385" y="24" text-anchor="middle" font-size="12" font-weight="800" fill="#0f766e">STRONA B (Decydują)</text>
-        
-            <g class="sim-node" data-side="left" data-idx="0" style="cursor: pointer;">
-              <rect x="19" y="45" width="122" height="40" rx="20" fill="#ffffff" stroke="#64748b" stroke-width="2.5"></rect>
-              <text x="80" y="70" text-anchor="middle" font-size="13" font-weight="800" fill="#0f172a">Ania</text>
-            </g>
-          
-            <g class="sim-node" data-side="left" data-idx="1" style="cursor: pointer;">
-              <rect x="19" y="135" width="122" height="40" rx="20" fill="#ffffff" stroke="#64748b" stroke-width="2.5"></rect>
-              <text x="80" y="160" text-anchor="middle" font-size="13" font-weight="800" fill="#0f172a">Basia</text>
-            </g>
-          
-            <g class="sim-node" data-side="left" data-idx="2" style="cursor: pointer;">
-              <rect x="19" y="225" width="122" height="40" rx="20" fill="#ffffff" stroke="#64748b" stroke-width="2.5"></rect>
-              <text x="80" y="250" text-anchor="middle" font-size="13" font-weight="800" fill="#0f172a">Celina</text>
-            </g>
-          
-            <g class="sim-node" data-side="left" data-idx="3" style="cursor: pointer;">
-              <rect x="19" y="315" width="122" height="40" rx="20" fill="#ffffff" stroke="#64748b" stroke-width="2.5"></rect>
-              <text x="80" y="340" text-anchor="middle" font-size="13" font-weight="800" fill="#0f172a">Daria</text>
-            </g>
-          
-            <g class="sim-node" data-side="right" data-idx="0" style="cursor: pointer;">
-              <rect x="359" y="45" width="122" height="40" rx="20" fill="#ffffff" stroke="#64748b" stroke-width="2.5"></rect>
-              <text x="420" y="70" text-anchor="middle" font-size="13" font-weight="800" fill="#0f172a">Adam</text>
-            </g>
-          
-            <g class="sim-node" data-side="right" data-idx="1" style="cursor: pointer;">
-              <rect x="359" y="135" width="122" height="40" rx="20" fill="#ffffff" stroke="#64748b" stroke-width="2.5"></rect>
-              <text x="420" y="160" text-anchor="middle" font-size="13" font-weight="800" fill="#0f172a">Bartek</text>
-            </g>
-          
-            <g class="sim-node" data-side="right" data-idx="2" style="cursor: pointer;">
-              <rect x="359" y="225" width="122" height="40" rx="20" fill="#ffffff" stroke="#64748b" stroke-width="2.5"></rect>
-              <text x="420" y="250" text-anchor="middle" font-size="13" font-weight="800" fill="#0f172a">Cezary</text>
-            </g>
-          
-            <g class="sim-node" data-side="right" data-idx="3" style="cursor: pointer;">
-              <rect x="359" y="315" width="122" height="40" rx="20" fill="#ffffff" stroke="#64748b" stroke-width="2.5"></rect>
-              <text x="420" y="340" text-anchor="middle" font-size="13" font-weight="800" fill="#0f172a">Dawid</text>
-            </g>
-          </svg>
+              <svg id="sim-svg" class="bipartite-canvas" viewBox="0 0 500 390"></svg>
             </div>
           </div>
-
           <div style="display: flex; flex-wrap: wrap; gap: 0.75rem; font-size: 0.78rem; font-weight: 700; margin-top: 0.75rem; color: var(--text-secondary);">
-            <span>🟠 Bursztynowa = Oświadczyny w tej rundzie</span>
+<span>Pomarańczowa linia oznacza nową propozycję, czerwona ostatnie odrzucenie.</span>
             <span>🟢 Zielona = Tymczasowe / finalne dopasowanie</span>
             <span>⚪ Szara przerywana = Odrzucone</span>
           </div>
         </div>
-
         <!-- PANEL 2: MACIERZ RANG (r_L, r_R) NA ŻYWO -->
         <div class="card" style="display: flex; flex-direction: column; justify-content: space-between;">
           <div>
@@ -2062,114 +909,22 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
             <p style="font-size: 0.82rem; color: var(--text-secondary); margin-bottom: 0.65rem;">
               Lewa liczba (<strong style="color: var(--primary);">niebieska</strong>) to ranga u proponującego, prawa (<strong style="color: var(--teal);">morska</strong>) to ranga u przyjmującego.
             </p>
-            <table class="matrix-table" id="sim-matrix">
-          <thead>
-            <tr>
-              <th class="corner">Strona A \ Strona B</th>
-              <th>Adam</th><th>Bartek</th><th>Cezary</th><th>Dawid</th>
-            </tr>
-          </thead>
-          <tbody>
-        <tr><th>Ania</th>
-              <td class="m-cell" style="cursor: default;">
-                <div class="pair-ranks">(<span class="r-a">2</span>, <span class="r-b">1</span>)</div>
-                <span class="cell-status-label">&nbsp;</span>
-              </td>
-            
-              <td class="m-cell" style="cursor: default;">
-                <div class="pair-ranks">(<span class="r-a">1</span>, <span class="r-b">3</span>)</div>
-                <span class="cell-status-label">&nbsp;</span>
-              </td>
-            
-              <td class="m-cell" style="cursor: default;">
-                <div class="pair-ranks">(<span class="r-a">3</span>, <span class="r-b">1</span>)</div>
-                <span class="cell-status-label">&nbsp;</span>
-              </td>
-            
-              <td class="m-cell" style="cursor: default;">
-                <div class="pair-ranks">(<span class="r-a">4</span>, <span class="r-b">2</span>)</div>
-                <span class="cell-status-label">&nbsp;</span>
-              </td>
-            </tr><tr><th>Basia</th>
-              <td class="m-cell" style="cursor: default;">
-                <div class="pair-ranks">(<span class="r-a">3</span>, <span class="r-b">2</span>)</div>
-                <span class="cell-status-label">&nbsp;</span>
-              </td>
-            
-              <td class="m-cell" style="cursor: default;">
-                <div class="pair-ranks">(<span class="r-a">1</span>, <span class="r-b">4</span>)</div>
-                <span class="cell-status-label">&nbsp;</span>
-              </td>
-            
-              <td class="m-cell" style="cursor: default;">
-                <div class="pair-ranks">(<span class="r-a">2</span>, <span class="r-b">3</span>)</div>
-                <span class="cell-status-label">&nbsp;</span>
-              </td>
-            
-              <td class="m-cell" style="cursor: default;">
-                <div class="pair-ranks">(<span class="r-a">4</span>, <span class="r-b">1</span>)</div>
-                <span class="cell-status-label">&nbsp;</span>
-              </td>
-            </tr><tr><th>Celina</th>
-              <td class="m-cell" style="cursor: default;">
-                <div class="pair-ranks">(<span class="r-a">1</span>, <span class="r-b">3</span>)</div>
-                <span class="cell-status-label">&nbsp;</span>
-              </td>
-            
-              <td class="m-cell" style="cursor: default;">
-                <div class="pair-ranks">(<span class="r-a">2</span>, <span class="r-b">1</span>)</div>
-                <span class="cell-status-label">&nbsp;</span>
-              </td>
-            
-              <td class="m-cell" style="cursor: default;">
-                <div class="pair-ranks">(<span class="r-a">4</span>, <span class="r-b">2</span>)</div>
-                <span class="cell-status-label">&nbsp;</span>
-              </td>
-            
-              <td class="m-cell" style="cursor: default;">
-                <div class="pair-ranks">(<span class="r-a">3</span>, <span class="r-b">4</span>)</div>
-                <span class="cell-status-label">&nbsp;</span>
-              </td>
-            </tr><tr><th>Daria</th>
-              <td class="m-cell" style="cursor: default;">
-                <div class="pair-ranks">(<span class="r-a">3</span>, <span class="r-b">4</span>)</div>
-                <span class="cell-status-label">&nbsp;</span>
-              </td>
-            
-              <td class="m-cell" style="cursor: default;">
-                <div class="pair-ranks">(<span class="r-a">2</span>, <span class="r-b">2</span>)</div>
-                <span class="cell-status-label">&nbsp;</span>
-              </td>
-            
-              <td class="m-cell" style="cursor: default;">
-                <div class="pair-ranks">(<span class="r-a">1</span>, <span class="r-b">4</span>)</div>
-                <span class="cell-status-label">&nbsp;</span>
-              </td>
-            
-              <td class="m-cell" style="cursor: default;">
-                <div class="pair-ranks">(<span class="r-a">4</span>, <span class="r-b">3</span>)</div>
-                <span class="cell-status-label">&nbsp;</span>
-              </td>
-            </tr></tbody></table>
+            <table class="matrix-table" id="sim-matrix"></table>
           </div>
-
           <div class="pref-lists-two-col" id="sim-pref-lists"><div><div style="font-size: 0.74rem; font-weight: 800; color: var(--primary); margin-bottom: 0.35rem;">PRIORYTETY: STRONA A</div><div class="pref-line "><strong>Ania:</strong> <span>Bartek ≻ Adam ≻ Cezary ≻ Dawid</span></div><div class="pref-line "><strong>Basia:</strong> <span>Bartek ≻ Cezary ≻ Adam ≻ Dawid</span></div><div class="pref-line "><strong>Celina:</strong> <span>Adam ≻ Bartek ≻ Dawid ≻ Cezary</span></div><div class="pref-line "><strong>Daria:</strong> <span>Cezary ≻ Bartek ≻ Adam ≻ Dawid</span></div></div><div><div style="font-size: 0.74rem; font-weight: 800; color: var(--teal); margin-bottom: 0.35rem;">PRIORYTETY: STRONA B</div><div class="pref-line "><strong>Adam:</strong> <span>Ania ≻ Basia ≻ Celina ≻ Daria</span></div><div class="pref-line "><strong>Bartek:</strong> <span>Celina ≻ Daria ≻ Ania ≻ Basia</span></div><div class="pref-line "><strong>Cezary:</strong> <span>Ania ≻ Celina ≻ Basia ≻ Daria</span></div><div class="pref-line "><strong>Dawid:</strong> <span>Basia ≻ Ania ≻ Daria ≻ Celina</span></div></div></div>
         </div>
-
         <!-- PANEL 3: NARRATOR KROK PO KROKU + TŁUMACZ FORMALNY + KPI -->
         <div class="card sim-narrator-col" style="display: flex; flex-direction: column; justify-content: space-between;">
           <div>
             <div class="card-header">
-              <span class="card-title">3. Narrator i Tłumacz Matematyczny</span>
+<span class="card-title">3. Dlaczego tak?</span>
               <span class="badge badge-primary" id="sim-round-badge">Stan początkowy</span>
             </div>
-
             <!-- Narrator zwykłym językiem -->
             <div id="sim-narrator-box" class="narrator-box">
               <div style="font-size: 0.78rem; font-weight: 800; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.25rem;" id="sim-narrator-title">Stan początkowy (Wszyscy są wolni)</div>
               <div style="font-size: 0.96rem; font-weight: 500;" id="sim-narrator-text">Strona proponująca (Strona A) ma w ręku listy priorytetów. W każdej rundzie każda wolna osoba z lewej strony składa propozycję swojemu najwyżej ocenianemu kandydatowi po prawej, który jej jeszcze nie odrzucił.</div>
             </div>
-
             <!-- Tłumacz na notację formalną -->
             <div class="formal-box">
               <div class="formal-box-title">
@@ -2180,36 +935,30 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
               <div class="formal-desc" id="sim-formal-desc">Zbiór dopasowań μ jest pusty. Rozpoczynamy procedurę Odroczonej Akceptacji (Deferred Acceptance).</div>
             </div>
           </div>
-
           <!-- Wskaźniki średniej rangi i Optymalność Strony Proponującej -->
           <div>
             <div id="sim-optimality-banner" class="callout match" style="margin-top: 0; margin-bottom: 0.75rem; padding: 0.65rem 0.85rem; font-size: 0.84rem;">
-            <strong>Optymalność dla Strony Proponującej:</strong> W algorytmie Gale’a–Shapleya strona składająca propozycje zawsze zyskuje najbardziej. Doprowadź symulację do końca, a potem kliknij <em>„Zamień stronę proponującą (A ↔ B)”</em>.
           </div>
-
             <div class="kpi-grid">
               <div class="kpi-card" id="kpi-left-card">
                 <div class="kpi-label" id="kpi-left-label">Średnia ranga (Strona A)</div>
                 <div class="kpi-val" id="kpi-left-val">—</div>
                 <div class="kpi-sub">Im bliżej 1.00, tym lepiej</div>
               </div>
-
               <div class="kpi-card" id="kpi-right-card">
                 <div class="kpi-label" id="kpi-right-label">Średnia ranga (Strona B)</div>
                 <div class="kpi-val" id="kpi-right-val">—</div>
                 <div class="kpi-sub">Strona odpowiadająca</div>
               </div>
-
               <div class="kpi-card">
                 <div class="kpi-label">Rundy / Propozycje</div>
                 <div class="kpi-val" id="kpi-rounds-val">0 / 0</div>
-                <div class="kpi-sub">Maksymalnie n² = 16</div>
+<div class="kpi-sub">Najwyżej 4 × 4 = 16 propozycji</div>
               </div>
-
-              <div class="kpi-card winner">
+<div class="kpi-card">
                 <div class="kpi-label">Pary blokujące</div>
                 <div class="kpi-val" id="kpi-blocking-val" style="color: var(--match);">0</div>
-                <div class="kpi-sub">Gwarancja 100% stabilności</div>
+<div class="kpi-sub">Test po ostatnim kroku</div>
               </div>
             </div>
           </div>
@@ -2217,44 +966,15 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
       </div>
     </section>
   </main>
-
-  <!-- ========================================================================
-       MODAL POMOCY: JAK WDROŻYĆ NA GITHUB PAGES W 60 SEKUND
-       ======================================================================== -->
-  <div id="gh-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="gh-modal-title">
-    <div class="modal-box">
-      <div class="card-header">
-        <h2 id="gh-modal-title" class="card-title">Jak wdrożyć tę prezentację na GitHub Pages w 60 sekund</h2>
-        <button id="btn-close-modal" style="padding: 0.3rem 0.65rem;">✕ Zamknij</button>
-      </div>
-      <p style="font-size: 0.94rem; color: var(--text-secondary);">
-        Ta aplikacja to pojedynczy plik HTML bez zewnętrznych zależności — zadziała zarówno z pendrive’a offline, jak i jako darmowa strona internetowa:
-      </p>
-      <ol class="step-list">
-        <li>Kliknij zielony przycisk <strong>„⬇ Pobierz index.html”</strong> w prawym górnym rogu ekranu.</li>
-        <li>Wejdź na <strong>github.com</strong>, zaloguj się i kliknij zielony przycisk <strong>New</strong> (nowe repozytorium). Nazwij je np. <code>gale-shapley</code> i zaznacz <strong>Public</strong>.</li>
-        <li>Kliknij link <strong>„uploading an existing file”</strong>, przeciągnij pobrany plik <code>index.html</code> i kliknij <strong>Commit changes</strong>.</li>
-        <li>Wejdź w zakładkę <strong>Settings → Pages</strong> (w menu po lewej), w sekcji <em>Branch</em> wybierz <strong>main</strong> i kliknij <strong>Save</strong>.</li>
-        <li>Po ok. 30 sekundach na górze strony pojawi się Twój publiczny link (np. <code>https://twoj-nick.github.io/gale-shapley/</code>) gotowy do otwarcia na dowolnym komputerze podczas prezentacji!</li>
-      </ol>
-      <div style="display: flex; justify-content: flex-end; gap: 0.5rem;">
-        <button class="btn-match" onclick="downloadStandaloneHTML()">⬇ Pobierz teraz index.html</button>
-        <button class="btn-primary" id="btn-close-modal-2">Gotowe</button>
-      </div>
-    </div>
-  </div>
-
   <footer>
-    Skróty klawiszowe w Symulatorze: <kbd>→</kbd> Krok dalej &nbsp;|&nbsp; <kbd>←</kbd> Wstecz &nbsp;|&nbsp; <kbd>Spacja</kbd> Auto-odtwarzanie &nbsp;|&nbsp; Działa w 100% offline.
+W symulatorze użyj strzałek ← → do zmiany kroku. Spacja uruchamia i zatrzymuje pokaz. <a href="https://doi.org/10.1080/00029890.1962.11989827">D. Gale i L. S. Shapley (1962)</a>
   </footer>
-
   <!-- ========================================================================
        LOGIKA JAVASCRIPT (CZYSTY VANILLA JS, ZERO ZALEŻNOŚCI)
        ======================================================================== -->
   <script>
     (function () {
       "use strict";
-
       /* ----------------------------------------------------------------------
          1. DANE SCENARIUSZY PO POLSKU
          ---------------------------------------------------------------------- */
@@ -2324,35 +1044,35 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
           ]
         }
       };
+ 
+SCENARIOS.two={...SCENARIOS.hinge,leftPrefs:[[0,1,2,3],[1,0,2,3],[2,3,0,1],[3,2,0,1]],rightPrefs:[[1,0,2,3],[0,1,2,3],[2,3,0,1],[3,2,0,1]]};
 
       /* ----------------------------------------------------------------------
          2. WSPÓLNE FUNKCJE POMOCNICZE (RANGI I DETEKTOR PAR BLOKUJĄCYCH)
          ---------------------------------------------------------------------- */
-      function getRank(prefList, targetIdx) {
+const med=SCENARIOS.nrmp;
+for (const part of ["Names","Role","Short","Prefs"]) [med["left"+part],med["right"+part]]=[med["right"+part],med["left"+part]];
+      function getRank(prefList, targetIdx) { 
+
         return prefList.indexOf(targetIdx) + 1;
       }
-
       function detectBlockingPairs(leftNames, rightNames, leftPrefs, rightPrefs, leftMatch) {
         const n = leftNames.length;
         const rightMatch = Array(n).fill(-1);
         for (let l = 0; l < n; l++) {
           if (leftMatch[l] !== -1) rightMatch[leftMatch[l]] = l;
         }
-
         const blocking = [];
         for (let l = 0; l < n; l++) {
           const curR = leftMatch[l];
           const curLRank = curR === -1 ? 999 : getRank(leftPrefs[l], curR);
-
           for (let r = 0; r < n; r++) {
             if (r === curR) continue;
             const candLRank = getRank(leftPrefs[l], r);
-
             if (candLRank < curLRank) {
               const curL = rightMatch[r];
               const curRRank = curL === -1 ? 999 : getRank(rightPrefs[r], curL);
               const candRRank = getRank(rightPrefs[r], l);
-
               if (candRRank < curRRank) {
                 blocking.push({
                   l,
@@ -2372,7 +1092,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
         }
         return blocking;
       }
-
       /* ----------------------------------------------------------------------
          3. NAWIGACJA ZAKŁADKOWA, TRYB RZUTNIKA I MODAL
          ---------------------------------------------------------------------- */
@@ -2383,30 +1102,20 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
         document.querySelectorAll(".tab-section").forEach((sec) => {
           sec.classList.toggle("active", sec.id === tabId);
         });
-      };
-
+if(tabId==="tab-2") renderTab2Matrix();
+if(tabId==="tab-3") renderTab3Graph();
+if(tabId!=="tab-4") stopSimAuto();
+window.scrollTo(0,0);
+};
       document.querySelectorAll(".tab-btn").forEach((btn) => {
         btn.addEventListener("click", () => switchTab(btn.getAttribute("data-tab")));
       });
-
       document.getElementById("btn-projector").addEventListener("click", (e) => {
         document.body.classList.toggle("projector-mode");
         e.currentTarget.classList.toggle("btn-active-toggle");
       });
-
-      const ghModal = document.getElementById("gh-modal");
-      document.getElementById("btn-gh-help").addEventListener("click", () => ghModal.classList.add("open"));
-      document.getElementById("btn-close-modal").addEventListener("click", () => ghModal.classList.remove("open"));
-      document.getElementById("btn-close-modal-2").addEventListener("click", () => ghModal.classList.remove("open"));
-      ghModal.addEventListener("click", (e) => {
-        if (e.target === ghModal) ghModal.classList.remove("open");
-      });
-
       window.downloadStandaloneHTML = function () {
         const clone = document.documentElement.cloneNode(true);
-        const modalInClone = clone.querySelector("#gh-modal");
-        if (modalInClone) modalInClone.classList.remove("open");
-
         const htmlString = "<!DOCTYPE html>\n" + clone.outerHTML;
         const blob = new Blob([htmlString], { type: "text/html;charset=utf-8" });
         const url = URL.createObjectURL(blob);
@@ -2418,39 +1127,29 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
         document.body.removeChild(a);
         URL.revokeObjectURL(url);
       };
-
       document.getElementById("btn-download-html").addEventListener("click", downloadStandaloneHTML);
-
       /* ----------------------------------------------------------------------
          4. ZAKŁADKA 1: INTERAKTYWNY PRZYKŁAD STABILNOŚCI
          ---------------------------------------------------------------------- */
-      function renderStabilityDemo(isStable) {
-        const box = document.getElementById("stability-demo-output");
-        const btnUnstable = document.getElementById("btn-demo-unstable");
-        const btnStable = document.getElementById("btn-demo-stable");
 
-        if (!isStable) {
-          btnUnstable.classList.add("btn-active-toggle");
-          btnStable.classList.remove("btn-match");
-          box.className = "callout danger";
-          box.innerHTML = `
-            <strong>❌ Układ NIESTABILNY: (Ania + Bartek) oraz (Basia + Adam)</strong><br>
-            Dlaczego to nie przetrwa? Spójrz na <strong>Anię</strong> i <strong>Adama</strong>: oboje zostali przypisani do swojego 2. wyboru. Oboje wolą siebie nawzajem bardziej niż swoich obecnych partnerów! Ania i Adam tworzą <strong>parę blokującą</strong> — zrywają obecne pary i uciekają razem.
-          `;
-        } else {
-          btnUnstable.classList.remove("btn-active-toggle");
-          btnStable.classList.add("btn-match");
-          box.className = "callout match";
-          box.innerHTML = `
-            <strong>✅ Układ STABILNY: (Ania + Adam) oraz (Basia + Bartek)</strong><br>
-            Wszyscy otrzymali swój 1. wybór. Nawet gdyby ktoś chciał zmienić partnera, nie znajdzie drugiej osoby, która <em>z wzajemnością</em> chciałaby porzucić swój obecny układ. Liczba par blokujących = <strong>0</strong>.
-          `;
-        }
-      }
-
-      document.getElementById("btn-demo-unstable").addEventListener("click", () => renderStabilityDemo(false));
-      document.getElementById("btn-demo-stable").addEventListener("click", () => renderStabilityDemo(true));
-      renderStabilityDemo(false);
+const lesson=[
+ ['Kto dostanie dwa zaproszenia?', 'Czytaj od miejsca 1 do 2. Najpierw spójrz tylko na niebieskie listy. Kogo zaproszą Ania i Basia?',[]],
+ ['Runda 1. Dwie propozycje', 'Obie zapraszają Adama. Pomarańczowe linie oznaczają zaproszenia. Teraz liczy się lista Adama. Kto jest na niej wyżej?',[[0,0,0],[1,0,0]]],
+ ['Runda 1. Adam wybiera Basię', 'Basia jest u Adama pierwsza, Ania druga. Adam mówi Basi „na razie tak” i odrzuca zaproszenie Ani. Zielona linia oznacza tymczasową parę. Co zrobi Ania?',[[1,0,1],[0,0,2]]],
+ ['Runda 2. Ania zaprasza Bartka', 'Ania już pytała Adama, więc przechodzi do drugiej osoby na liście. Basia ma parę i czeka. Bartek jest wolny, więc przyjmuje zaproszenie Ani.',[[1,0,1],[0,1,1]]],
+ ['Czy Ania i Adam chcą zamiany?', 'Ania woli Adama, ale Adam woli Basię. Basia też nie chce zmiany, bo ma swój pierwszy wybór. Żadna z dwóch pozostałych par nie chce zmiany obustronnie. To właśnie stabilność. Wystarczyły 3 propozycje w 2 rundach.',[[1,0,1],[0,1,1]]]
+];
+let pos=0;
+const by=id=>document.getElementById(id);
+function mini(){
+ const [title,text,edges]=lesson[pos];
+ by('stepLabel').textContent='Krok '+(pos+1)+' z '+lesson.length;
+ by('stepTitle').textContent=title;by('stepBody').textContent=text;
+ by('backMini').disabled=!pos;by('nextMini').textContent=pos===4?'Od początku':'Dalej →';
+ by('mini').innerHTML=edges.map(([i,j,k])=>`<line x1="90" x2="230" y1="${30+i*84}" y2="${30+j*84}" stroke="${['#d97706','#078669','#c43c51'][k]}" stroke-width="4" stroke-dasharray="${k===2?'5 5':'none'}"/>`).join('')+
+ ['Ania','Basia','Adam','Bartek'].map((name,i)=>`<g transform="translate(${i<2?2:226} ${10+i%2*84})"><rect width="92" height="40" rx="10" fill="${i<2?'#4338ca':'#0f766e'}"/><text x="46" y="26" text-anchor="middle" fill="white" font-size="16" font-weight="700">${name}</text></g>`).join('');
+}
+by('backMini').onclick=()=>{pos--;mini()};by('nextMini').onclick=()=>{pos=(pos+1)%5;mini()};mini();
 
       /* ----------------------------------------------------------------------
          5. ZAKŁADKA 2: AKSJOMATY RELACJI + MACIERZ PREFERENCJI 4x4
@@ -2460,22 +1159,21 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
           title: "1. Przeciwzwrotność (Irreflexivity)",
           formula: "∀ x ∈ B, ¬(x ≻_Ania x)",
           plain: "Nikt nie może być lepszy od samego siebie.",
-          example: "Ania nie może powiedzieć: „Wolę Adama bardziej niż Adama”. Każda pozycja na liście rankingowej jest unikalna — nie ma remisów (ścisły porządek)."
+example: "Nie można woleć Adama od niego samego. Brak remisów między różnymi osobami to osobne założenie."
         },
         asymmetric: {
           title: "2. Asymetria (Asymmetry)",
-          formula: "Adam ≻_Ania Bartek  ⇒  ¬(Bartek ≻_Ania Adam)",
-          plain: "Jeśli Ania woli Adama od Bartka, to nie może jednocześnie woleć Bartka od Adama.",
-          example: "W macierzy preferencji nie ma sprzeczności. Jeżeli Adam ma u Ani rangę #1, a Bartek #2, to relacja działa wyłącznie w jedną stronę."
+          formula: "Bartek ≻_Ania Adam  ⇒  ¬(Adam ≻_Ania Bartek)",
+plain: "Jeśli Ania woli Bartka od Adama, to nie może jednocześnie woleć Adama od Bartka.",
+example: "Na liście Ani Bartek jest pierwszy, a Adam drugi. To nic nie mówi o tym, gdzie Bartek umieścił Anię."
         },
         transitive: {
           title: "3. Przechodniość (Transitivity)",
-          formula: "(Adam ≻_Ania Bartek) ∧ (Bartek ≻_Ania Cezary)  ⇒  Adam ≻_Ania Cezary",
-          plain: "Jeśli Ania woli Adama od Bartka, a Bartka od Cezarego, to automatycznie woli Adama od Cezarego.",
-          example: "Dzięki przechodniości gusta każdej osoby można ustawić w jedną, prostą drabinę od najlepszego do najsłabszego wyboru: Adam ≻ Bartek ≻ Cezary ≻ Dawid."
+          formula: "(Bartek ≻_Ania Adam) ∧ (Adam ≻_Ania Cezary)  ⇒  Bartek ≻_Ania Cezary",
+plain: "Jeśli Ania woli Bartka od Adama, a Adama od Cezarego, to woli też Bartka od Cezarego.",
+example: "Na jej liście mamy więc Bartek ≻ Adam ≻ Cezary."
         }
       };
-
       function renderAxiom(key) {
         document.querySelectorAll(".axiom-btn").forEach((b) => {
           b.classList.toggle("active", b.getAttribute("data-axiom") === key);
@@ -2488,12 +1186,10 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
           <p style="font-size: 0.9rem; color: var(--text-secondary);">${data.example}</p>
         `;
       }
-
       document.querySelectorAll(".axiom-btn").forEach((btn) => {
         btn.addEventListener("click", () => renderAxiom(btn.getAttribute("data-axiom")));
       });
       renderAxiom("irreflexive");
-
       // Interaktywna Macierz w Zakładce 2 (korzysta z danych Hinge 4x4)
       const t2Data = SCENARIOS.hinge;
       const t2Pairs = new Map([
@@ -2502,13 +1198,11 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
         [2, 2],
         [3, 3]
       ]);
-
       function renderTab2Matrix() {
         const leftMatch = [-1, -1, -1, -1];
         t2Pairs.forEach((r, l) => { leftMatch[l] = r; });
-        const blocking = detectBlockingPairs(t2Data.leftNames, t2Data.rightNames, t2Data.leftPrefs, t2Data.rightPrefs, leftMatch);
+        const blocking = leftMatch.includes(-1) ? [] : detectBlockingPairs(t2Data.leftNames, t2Data.rightNames, t2Data.leftPrefs, t2Data.rightPrefs, leftMatch);
         const blockingSet = new Set(blocking.map((b) => `${b.l}-${b.r}`));
-
         const table = document.getElementById("t2-matrix");
         let html = `
           <thead>
@@ -2519,7 +1213,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
           </thead>
           <tbody>
         `;
-
         for (let l = 0; l < 4; l++) {
           html += `<tr><th>${t2Data.leftNames[l]}</th>`;
           for (let r = 0; r < 4; r++) {
@@ -2527,7 +1220,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
             const rankB = getRank(t2Data.rightPrefs[r], l);
             const isPaired = leftMatch[l] === r;
             const isBlock = blockingSet.has(`${l}-${r}`);
-
             let cls = "m-cell";
             let lbl = "Kliknij";
             if (isBlock) {
@@ -2537,7 +1229,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
               cls += " paired";
               lbl = "PARA";
             }
-
             html += `
               <td class="${cls}" data-l="${l}" data-r="${r}">
                 <div class="pair-ranks">(<span class="r-a">${rankA}</span>, <span class="r-b">${rankB}</span>)</div>
@@ -2549,7 +1240,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
         }
         html += `</tbody>`;
         table.innerHTML = html;
-
         table.querySelectorAll(".m-cell").forEach((cell) => {
           cell.addEventListener("click", () => {
             const l = Number(cell.getAttribute("data-l"));
@@ -2563,14 +1253,13 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
             renderTab2Matrix();
           });
         });
-
         const fb = document.getElementById("t2-feedback");
         if (blocking.length > 0) {
           fb.className = "callout danger";
           const first = blocking[0];
           fb.innerHTML = `
-            <strong>⚠️ Wykryto ${blocking.length} parę blokującą!</strong><br>
-            Spójrz na komórkę <strong>(${first.lName}, ${first.rName})</strong>: <strong>${first.lName}</strong> woli ${first.rName} (ranga #${first.candLRank}) od obecnego partnera (${first.lCurName}), a <strong>${first.rName}</strong> woli ${first.lName} (ranga #${first.candRRank}) od obecnej partnerki (${first.rCurName}). Formalnie: <span class="formula-pill">${first.rName} ≻_${first.lName} ${first.lCurName} ∧ ${first.lName} ≻_${first.rName} ${first.rCurName}</span>.
+<strong>Liczba par blokujących bierze się z porównania obu rankingów. Znaleziono ${blocking.length}.</strong><br>
+Przykład pary blokującej — <b>${first.lName} i ${first.rName}</b>. Na pierwszej liście byłaby to poprawa z miejsca ${first.curLRank}. na ${first.candLRank}., na drugiej z ${first.curRRank}. na ${first.candRRank}. Oboje wolą zmianę.
           `;
         } else if (t2Pairs.size === 4) {
           fb.className = "callout match";
@@ -2581,27 +1270,19 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
         } else {
           fb.className = "callout";
           fb.innerHTML = `
-            <strong>Ułożono ${t2Pairs.size} z 4 par (0 par blokujących).</strong> Kliknij kolejne komórki w macierzy, aby połączyć wszystkie 4 pary i sprawdzić, czy układ pozostanie stabilny.
+Wybrano ${t2Pairs.size} z 4 par. Gdy każdy będzie miał parę, sprawdzimy wszystkie pozostałe możliwości. Zmiana partnera usuwa poprzednie połączenie.
           `;
         }
       }
-
       document.getElementById("btn-t2-clear").addEventListener("click", () => {
         t2Pairs.clear();
         renderTab2Matrix();
       });
       renderTab2Matrix();
-
       /* ----------------------------------------------------------------------
          6. ZAKŁADKA 3: PIASKOWNICA GRAFU DWUDZIELNEGO SVG
          ---------------------------------------------------------------------- */
-      const t3Pairs = new Map([
-        [0, 0],
-        [1, 1],
-        [2, 2],
-        [3, 3]
-      ]);
-
+const t3Pairs = t2Pairs;
       function renderTab3Graph() {
         const svg = document.getElementById("t3-svg");
         const leftMatch = [-1, -1, -1, -1];
@@ -2610,31 +1291,25 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
           leftMatch[l] = r;
           rightMatch[r] = l;
         });
-
-        const blocking = detectBlockingPairs(t2Data.leftNames, t2Data.rightNames, t2Data.leftPrefs, t2Data.rightPrefs, leftMatch);
+        const blocking = leftMatch.includes(-1) ? [] : detectBlockingPairs(t2Data.leftNames, t2Data.rightNames, t2Data.leftPrefs, t2Data.rightPrefs, leftMatch);
         const blockingSet = new Set(blocking.map((b) => `${b.l}-${b.r}`));
-
         const lx = 125;
         const rx = 415;
         const ys = [70, 160, 250, 340];
-
         let out = `
           <text x="${lx}" y="26" text-anchor="middle" font-size="13" font-weight="800" fill="#4338ca">ZBIÓR A (Wierzchołki)</text>
           <text x="${rx}" y="26" text-anchor="middle" font-size="13" font-weight="800" fill="#0f766e">ZBIÓR B (Wierzchołki)</text>
         `;
-
         // Rysujemy wszystkie 16 krawędzi E (klikalne)
         for (let l = 0; l < 4; l++) {
           for (let r = 0; r < 4; r++) {
             const isMatched = leftMatch[l] === r;
             const isRogue = blockingSet.has(`${l}-${r}`);
-
             let stroke = "#cbd5e1";
             let width = 2;
             let opacity = 0.55;
             let extraClass = "clickable-edge";
             let dash = "";
-
             if (isMatched) {
               stroke = "#059669";
               width = 5;
@@ -2646,7 +1321,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
               dash = 'stroke-dasharray="8,5"';
               extraClass += " edge-rogue";
             }
-
             out += `
               <line x1="${lx}" y1="${ys[l]}" x2="${rx}" y2="${ys[r]}"
                     stroke="${stroke}" stroke-width="${width}" opacity="${opacity}" ${dash}
@@ -2654,7 +1328,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
             `;
           }
         }
-
         // Wierzchołki zbioru A
         for (let l = 0; l < 4; l++) {
           const matched = leftMatch[l] !== -1;
@@ -2664,7 +1337,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
             <text x="${lx - 37}" y="${ys[l] + 5}" text-anchor="middle" font-size="14" font-weight="800" fill="#0f172a">${t2Data.leftNames[l]}</text>
           `;
         }
-
         // Wierzchołki zbioru B
         for (let r = 0; r < 4; r++) {
           const matched = rightMatch[r] !== -1;
@@ -2674,9 +1346,7 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
             <text x="${rx + 37}" y="${ys[r] + 5}" text-anchor="middle" font-size="14" font-weight="800" fill="#0f172a">${t2Data.rightNames[r]}</text>
           `;
         }
-
         svg.innerHTML = out;
-
         svg.querySelectorAll(".clickable-edge").forEach((line) => {
           line.addEventListener("click", () => {
             const l = Number(line.getAttribute("data-l"));
@@ -2690,16 +1360,14 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
             renderTab3Graph();
           });
         });
-
         const badge = document.getElementById("t3-status-badge");
         badge.textContent = `${t3Pairs.size} / 4 par w skojarzeniu M`;
-
         const diag = document.getElementById("t3-diagnosis");
         if (blocking.length > 0) {
           diag.className = "callout danger";
           diag.innerHTML = `
-            <strong>🔴 Graf zawiera ${blocking.length} krawędź blokującą!</strong><br>
-            Czerwona linia <strong>(${blocking[0].lName} — ${blocking[0].rName})</strong> nie należy do zielonego skojarzenia M, ale oba wierzchołki wolą siebie nawzajem bardziej niż swoich obecnych sąsiadów. Kliknij czerwoną linię, aby ją włączyć do skojarzenia M!
+<strong>Liczba par blokujących — ${blocking.length}</strong><br>
+Przykładowo ${blocking[0].lName} i ${blocking[0].rName} wolą siebie nawzajem od obecnych partnerów. Kliknięcie ich linii rozłączy dwie poprzednie pary. Połącz też pozostałe osoby, aby powtórzyć test.
           `;
         } else if (t3Pairs.size === 4) {
           diag.className = "callout match";
@@ -2715,12 +1383,10 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
           `;
         }
       }
-
       document.getElementById("btn-t3-clear").addEventListener("click", () => {
         t3Pairs.clear();
         renderTab3Graph();
       });
-
       document.getElementById("btn-t3-unstable").addEventListener("click", () => {
         t3Pairs.clear();
         t3Pairs.set(0, 0);
@@ -2729,9 +1395,7 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
         t3Pairs.set(3, 3);
         renderTab3Graph();
       });
-
       renderTab3Graph();
-
       /* ----------------------------------------------------------------------
          7. ZAKŁADKA 4: PEŁNY SYMULATOR ALGORYTMU GALE'A-SHAPLEYA
          ---------------------------------------------------------------------- */
@@ -2751,13 +1415,11 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
         timer: null,
         hovered: null
       };
-
       function loadSimScenario(key) {
         stopSimAuto();
         sim.scenarioKey = key;
         sim.swapped = false;
         const s = SCENARIOS[key];
-
         sim.leftRole = s.leftRole;
         sim.rightRole = s.rightRole;
         sim.leftShort = s.leftShort;
@@ -2766,24 +1428,19 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
         sim.rightNames = [...s.rightNames];
         sim.leftPrefs = s.leftPrefs.map((r) => [...r]);
         sim.rightPrefs = s.rightPrefs.map((r) => [...r]);
-
         buildSimSteps();
         renderSimAll();
       }
-
       function swapSimSides() {
         stopSimAuto();
         sim.swapped = !sim.swapped;
-
         [sim.leftRole, sim.rightRole] = [sim.rightRole, sim.leftRole];
         [sim.leftShort, sim.rightShort] = [sim.rightShort, sim.leftShort];
         [sim.leftNames, sim.rightNames] = [sim.rightNames, sim.leftNames];
         [sim.leftPrefs, sim.rightPrefs] = [sim.rightPrefs, sim.leftPrefs];
-
         buildSimSteps();
         renderSimAll();
       }
-
       function shuffleSimPrefs() {
         stopSimAuto();
         const shuf = (a) => {
@@ -2799,7 +1456,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
         buildSimSteps();
         renderSimAll();
       }
-
       function buildSimSteps() {
         const n = 4;
         const steps = [];
@@ -2809,7 +1465,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
         const rejectedSet = new Set();
         let proposals = 0;
         let round = 0;
-
         const snap = (info) => ({
           round: info.round,
           proposals: info.proposals,
@@ -2826,19 +1481,17 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
           formalDesc: info.formalDesc,
           done: Boolean(info.done)
         });
-
         steps.push(
           snap({
             round: 0,
             proposals: 0,
             title: "Stan początkowy (Wszyscy są wolni)",
-            text: `Strona proponująca (${sim.leftShort}) ma w ręku listy priorytetów. W każdej rundzie każda wolna osoba z lewej strony składa propozycję swojemu najwyżej ocenianemu kandydatowi po prawej, który jej jeszcze nie odrzucił.`,
+text: `Zacznij od lewej strony. ${sim.leftNames[0]} → ${sim.rightNames[sim.leftPrefs[0][0]]} to pierwsza propozycja. W każdej rundzie każdy, kto zaczyna ją bez pary po lewej, próbuje raz. Jeden krok pokazuje propozycję, kolejny odpowiedź.`,
             formalTag: "μ = ∅",
             formalCode: `∀ p ∈ ${sim.leftShort}, μ(p) = ∅`,
-            formalDesc: `Zbiór dopasowań μ jest pusty. Rozpoczynamy procedurę Odroczonej Akceptacji (Deferred Acceptance).`
+formalDesc: "μ oznacza bieżące dopasowanie, a ∅ brak pary. Obie strony mają pełne listy bez remisów. W każdym scenariuszu jest po jednym miejscu.",
           })
         );
-
         while (leftMatch.includes(-1)) {
           round++;
           const freeList = [];
@@ -2846,19 +1499,15 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
             if (leftMatch[l] === -1 && nextPtr[l] < n) freeList.push(l);
           }
           if (freeList.length === 0) break;
-
           for (const l of freeList) {
             if (leftMatch[l] !== -1) continue;
-
             const r = sim.leftPrefs[l][nextPtr[l]];
             const rankL = nextPtr[l] + 1;
             nextPtr[l]++;
             proposals++;
-
             const lName = sim.leftNames[l];
             const rName = sim.rightNames[r];
             const rankR = getRank(sim.rightPrefs[r], l);
-
             // Krok 1: Oświadczyny / aplikacja
             steps.push(
               snap({
@@ -2867,13 +1516,12 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
                 activeEdge: { l, r },
                 boxType: "amber",
                 title: `Runda ${round}: ${lName} składa propozycję → ${rName}`,
-                text: `${lName} jest obecnie bez pary i wybiera najwyższą dostępną opcję ze swojej listy: ${rName} (swój wybór #${rankL}). ${rName} ocenia tę kandydaturę (u ${rName} jest to pozycja #${rankR}).`,
+text: `Na liście po lewej to wybór nr ${rankL}. Teraz spójrz na listę po prawej (${rName}). Nowa propozycja zajmuje tam miejsce ${rankR}. ${rightMatch[r]<0?"Nie ma jeszcze innej propozycji. Jaka będzie odpowiedź?":"Obecna propozycja zajmuje miejsce "+getRank(sim.rightPrefs[r],rightMatch[r])+". Który numer jest mniejszy?"}`,
                 formalTag: `Propozycja #${proposals}`,
                 formalCode: `${lName} → ${rName}  [r_L = ${rankL}, r_R = ${rankR}]`,
-                formalDesc: `${lName} wybiera maksimum według własnej relacji preferencji ≻_${lName}.`
+formalDesc: "Pierwsza liczba to miejsce na liście proponującego, druga na liście odbiorcy. Odbiorca porównuje tylko pozycje z własnej listy.",
               })
             );
-
             // Krok 2: Decyzja strony przyjmującej
             const currentPartner = rightMatch[r];
             if (currentPartner === -1) {
@@ -2884,8 +1532,8 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
                   round,
                   proposals,
                   boxType: "match",
-                  title: `Runda ${round}: ${rName} tymczasowo przyjmuje ${lName}`,
-                  text: `${rName} nie ma jeszcze nikogo na liście rezerwowej, więc mówi „wstępnie tak” dla ${lName}. Uwaga: w algorytmie Gale’a–Shapleya żadna obietnica nie jest ostateczna aż do końca!`,
+title: `Runda ${round} · Tymczasowa para — ${lName} i ${rName}`,
+text: `To pierwsza propozycja po tej stronie (${rName}). Na razie zostaje przyjęta. Jeśli później pojawi się ktoś wyżej na tej liście, para się zmieni.`,
                   formalTag: "Wstępne skojarzenie",
                   formalCode: `μ(${rName}) = ∅  ⇒  μ(${lName}) := ${rName}`,
                   formalDesc: `Każdy kandydat z listy jest lepszy niż pozostanie bez przydziału (${lName} ≻_${rName} ∅).`
@@ -2894,24 +1542,22 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
             } else {
               const curName = sim.leftNames[currentPartner];
               const rankRCur = getRank(sim.rightPrefs[r], currentPartner);
-
               if (rankR < rankRCur) {
                 leftMatch[currentPartner] = -1;
                 leftMatch[l] = r;
                 rightMatch[r] = l;
                 rejectedSet.add(`${currentPartner}-${r}`);
-
                 steps.push(
                   snap({
                     round,
                     proposals,
                     rejectedEdge: { l: currentPartner, r },
                     boxType: "match",
-                    title: `Runda ${round}: ${rName} wymienia partnera na ${lName}!`,
-                    text: `${rName} woli ${lName} (ranga #${rankR}) od dotychczasowej osoby: ${curName} (ranga #${rankRCur}). ${rName} zrywa wstępny układ z ${curName} (wraca do puli wolnych) i zatrzymuje ${lName}.`,
-                    formalTag: "Zamiana na lepszego",
+title: `Runda ${round} · Zmiana pary — ${lName} i ${rName}`,
+text: `Ranking po prawej (${rName}) rozstrzyga wybór. ${lName} zajmuje miejsce ${rankR}., a ${curName} miejsce ${rankRCur}. Mniejsza liczba wygrywa. ${curName} wraca do gry w następnej rundzie.`,
+formalTag: "Zmiana pary",
                     formalCode: `${lName} ≻_${rName} ${curName}  ⇒  μ(${rName}) := ${lName}`,
-                    formalDesc: `Relacja preferencji ≻_${rName} stawia ${lName} wyżej niż ${curName}, więc ${curName} wykreśla ${rName} ze swojej listy.`
+formalDesc: `Poprzednia para (${curName}, ${rName}) znika. Nowa para jest tymczasowa.`
                   })
                 );
               } else {
@@ -2922,8 +1568,8 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
                     proposals,
                     rejectedEdge: { l, r },
                     boxType: "danger",
-                    title: `Runda ${round}: ${rName} odrzuca ${lName}`,
-                    text: `${rName} trzyma już w rezerwie ${curName} (ranga #${rankRCur}), którą/którego woli bardziej niż ${lName} (ranga #${rankR}). ${lName} dostaje kosza i w kolejnym kroku spróbuje u następnej osoby z listy.`,
+title: `Runda ${round} · Odrzucona propozycja — ${lName} → ${rName}`,
+text: `Na liście po prawej (${rName}) wyżej jest ${curName} (miejsce ${rankRCur}.) niż ${lName} (miejsce ${rankR}.). Dotychczasowa para zostaje. Następna próba w kolejnej rundzie — ${lName} → ${sim.rightNames[sim.leftPrefs[l][nextPtr[l]]]}.`,
                     formalTag: "Odrzucenie",
                     formalCode: `${curName} ≻_${rName} ${lName}  ⇒  (${lName}, ${rName}) ∉ μ`,
                     formalDesc: `Sytuacja ${rName} z rundy na rundę może się tylko poprawiać — nigdy nie pożałuje tej odmowy.`
@@ -2933,44 +1579,38 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
             }
           }
         }
-
         steps.push(
           snap({
             round,
             proposals,
             done: true,
             boxType: "match",
-            title: `Koniec algorytmu po ${round} rundach! Dopasowanie jest STABILNE.`,
-            text: `Wszystkie osoby ze strony proponującej (${sim.leftShort}) znalazły parę. Wstępne rezerwacje stają się ostateczne. Liczba par blokujących wynosi dokładnie ZERO.`,
+title: `Koniec · Liczba rund — ${round}, liczba propozycji — ${proposals}`,
+text: leftMatch.map((r,l)=>sim.leftNames[l]+" – "+sim.rightNames[r]).join(" • "),
             formalTag: "Dowód Stabilności",
             formalCode: `¬∃ (p, r) : (r ≻_p μ(p)) ∧ (p ≻_r μ(r))`,
-            formalDesc: `Dlaczego? Gdyby p wolał r od swojego wyniku μ(p), to p musiałby złożyć propozycję r wcześniej — i zostać odrzucony na rzecz kogoś jeszcze lepszego!`
+formalDesc: "Gdyby ktoś po lewej wolał inną osobę, już wcześniej złożyłby jej propozycję. Ta osoba ją odrzuciła lub później wybrała kogoś wyżej na swojej liście. Jej wybór odtąd może się tylko poprawiać. Nie ma więc obustronnej chęci zmiany."
           })
         );
-
         sim.steps = steps;
         sim.stepIdx = 0;
       }
-
       function renderSimAll() {
         const st = sim.steps[sim.stepIdx];
-
+sim.hovered=null;
         document.getElementById("sim-roles-badge").textContent = `${sim.leftShort} → ${sim.rightShort}`;
         document.getElementById("btn-sim-prev").disabled = sim.stepIdx === 0;
         document.getElementById("btn-sim-reset").disabled = sim.stepIdx === 0;
         document.getElementById("btn-sim-next").disabled = sim.stepIdx >= sim.steps.length - 1;
-
         renderSimGraph(st);
         renderSimMatrixAndLists(st);
         renderSimNarratorAndKPI(st);
       }
-
       function renderSimGraph(st) {
         const svg = document.getElementById("sim-svg");
         const lx = 115;
         const rx = 385;
         const ys = [65, 155, 245, 335];
-
         let out = `
           <defs>
             <marker id="sim-arrow-amber" viewBox="0 0 10 10" refX="26" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
@@ -2980,7 +1620,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
           <text x="${lx}" y="24" text-anchor="middle" font-size="12" font-weight="800" fill="#4338ca">${sim.leftShort.toUpperCase()} (Proponują)</text>
           <text x="${rx}" y="24" text-anchor="middle" font-size="12" font-weight="800" fill="#0f766e">${sim.rightShort.toUpperCase()} (Decydują)</text>
         `;
-
         // Podpowiedź rankingu po najechaniu kursorem na osobę
         if (sim.hovered) {
           const { side, idx } = sim.hovered;
@@ -3006,7 +1645,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
             });
           }
         }
-
         // Odrzucone krawędzie
         st.rejectedSet.forEach((key) => {
           const [l, r] = key.split("-").map(Number);
@@ -3017,7 +1655,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
                   stroke-dasharray="4,5" opacity="0.75" />
           `;
         });
-
         // Zielone krawędzie dopasowania
         for (let l = 0; l < 4; l++) {
           const r = st.leftMatch[l];
@@ -3028,7 +1665,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
             `;
           }
         }
-
         // Bursztynowa linia aktywnej propozycji
         if (st.activeEdge) {
           const { l, r } = st.activeEdge;
@@ -3037,7 +1673,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
                   stroke="#d97706" stroke-width="4" class="edge-proposal-anim" marker-end="url(#sim-arrow-amber)" />
           `;
         }
-
         // Wierzchołki lewe
         for (let l = 0; l < 4; l++) {
           const matched = st.leftMatch[l] !== -1;
@@ -3050,7 +1685,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
             </g>
           `;
         }
-
         // Wierzchołki prawe
         for (let r = 0; r < 4; r++) {
           const matched = st.rightMatch[r] !== -1;
@@ -3063,12 +1697,10 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
             </g>
           `;
         }
-
         svg.innerHTML = out;
-
         svg.querySelectorAll(".sim-node").forEach((node) => {
           node.addEventListener("mouseenter", () => {
-            sim.hovered = { side: node.getAttribute("data-side"), idx: Number(node.getAttribute("data-idx")) };
+if(sim.hovered?.idx===Number(node.dataset.idx)&&sim.hovered.side===node.dataset.side)return;            sim.hovered = { side: node.getAttribute("data-side"), idx: Number(node.getAttribute("data-idx")) };
             renderSimGraph(sim.steps[sim.stepIdx]);
             renderSimMatrixAndLists(sim.steps[sim.stepIdx]);
           });
@@ -3078,8 +1710,7 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
             renderSimMatrixAndLists(sim.steps[sim.stepIdx]);
           });
         });
-      }
-
+svg.onmouseleave=()=>{if(sim.hovered){sim.hovered=null;renderSimGraph(st);renderSimMatrixAndLists(st)}}; }
       function renderSimMatrixAndLists(st) {
         const table = document.getElementById("sim-matrix");
         let html = `
@@ -3091,18 +1722,15 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
           </thead>
           <tbody>
         `;
-
         for (let l = 0; l < 4; l++) {
           html += `<tr><th>${sim.leftNames[l]}</th>`;
           for (let r = 0; r < 4; r++) {
             const rankL = getRank(sim.leftPrefs[l], r);
             const rankR = getRank(sim.rightPrefs[r], l);
             const key = `${l}-${r}`;
-
             const isMatched = st.leftMatch[l] === r;
             const isActive = st.activeEdge && st.activeEdge.l === l && st.activeEdge.r === r;
             const isRej = st.rejectedSet.has(key);
-
             let cls = "m-cell";
             let tag = "&nbsp;";
             if (isMatched) {
@@ -3115,7 +1743,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
               cls += " rejected";
               tag = "ODRZUCONO";
             }
-
             html += `
               <td class="${cls}" style="cursor: default;">
                 <div class="pair-ranks">(<span class="r-a">${rankL}</span>, <span class="r-b">${rankR}</span>)</div>
@@ -3127,7 +1754,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
         }
         html += `</tbody>`;
         table.innerHTML = html;
-
         // Listy preferencji pod macierzą
         const listsDiv = document.getElementById("sim-pref-lists");
         let leftHtml = `<div><div style="font-size: 0.74rem; font-weight: 800; color: var(--primary); margin-bottom: 0.35rem;">PRIORYTETY: ${sim.leftShort.toUpperCase()}</div>`;
@@ -3144,7 +1770,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
           leftHtml += `<div class="pref-line ${hl ? "highlight" : ""}"><strong>${sim.leftNames[l]}:</strong> <span>${chain}</span></div>`;
         }
         leftHtml += `</div>`;
-
         let rightHtml = `<div><div style="font-size: 0.74rem; font-weight: 800; color: var(--teal); margin-bottom: 0.35rem;">PRIORYTETY: ${sim.rightShort.toUpperCase()}</div>`;
         for (let r = 0; r < 4; r++) {
           const hl = sim.hovered && sim.hovered.side === "right" && sim.hovered.idx === r;
@@ -3159,27 +1784,21 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
           rightHtml += `<div class="pref-line ${hl ? "highlight" : ""}"><strong>${sim.rightNames[r]}:</strong> <span>${chain}</span></div>`;
         }
         rightHtml += `</div>`;
-
         listsDiv.innerHTML = leftHtml + rightHtml;
       }
-
       function renderSimNarratorAndKPI(st) {
         document.getElementById("sim-round-badge").textContent =
           st.round === 0 ? "Stan początkowy" : `Runda ${st.round} · Krok ${sim.stepIdx}/${sim.steps.length - 1}`;
-
         const box = document.getElementById("sim-narrator-box");
         box.className = "narrator-box" + (st.boxType ? ` ${st.boxType}` : "");
         document.getElementById("sim-narrator-title").textContent = st.title;
         document.getElementById("sim-narrator-text").textContent = st.text;
-
         document.getElementById("sim-formal-tag").textContent = st.formalTag;
         document.getElementById("sim-formal-code").textContent = st.formalCode;
         document.getElementById("sim-formal-desc").textContent = st.formalDesc;
-
         // Obliczanie średniej rangi dla obu stron
         document.getElementById("kpi-left-label").textContent = `Średnia ranga (${sim.leftShort})`;
         document.getElementById("kpi-right-label").textContent = `Średnia ranga (${sim.rightShort})`;
-
         let count = 0;
         let sumL = 0;
         let sumR = 0;
@@ -3191,41 +1810,40 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
             sumR += getRank(sim.rightPrefs[r], l);
           }
         }
-
         const leftValEl = document.getElementById("kpi-left-val");
         const rightValEl = document.getElementById("kpi-right-val");
         const leftCard = document.getElementById("kpi-left-card");
         const rightCard = document.getElementById("kpi-right-card");
-
         if (count > 0) {
           const avgL = sumL / count;
           const avgR = sumR / count;
           leftValEl.textContent = avgL.toFixed(2);
           rightValEl.textContent = avgR.toFixed(2);
-          leftCard.classList.toggle("winner", st.done && avgL <= avgR);
-          rightCard.classList.toggle("winner", st.done && avgR < avgL);
         } else {
           leftValEl.textContent = "—";
           rightValEl.textContent = "—";
           leftCard.classList.remove("winner");
           rightCard.classList.remove("winner");
         }
-
-        document.getElementById("kpi-rounds-val").textContent = `${st.round} / ${st.proposals}`;
-
-        const optBanner = document.getElementById("sim-optimality-banner");
-        if (st.done && count === 4) {
-          const avgL = (sumL / 4).toFixed(2);
-          const avgR = (sumR / 4).toFixed(2);
-          optBanner.innerHTML = `
-            <strong>Twierdzenie o Optymalności Strony Proponującej:</strong> Ponieważ propozycje składała grupa <strong>${sim.leftShort}</strong>, uzyskała ona najlepszy możliwy stabilny wynik (średnia ranga <strong>${avgL}</strong> vs <strong>${avgR}</strong> dla ${sim.rightShort}). Kliknij <em>„Zamień stronę proponującą (A ↔ B)”</em>, aby odwrócić przewagę!
-          `;
-        } else {
-          optBanner.innerHTML = `
-            <strong>Optymalność dla Strony Proponującej:</strong> W algorytmie Gale’a–Shapleya strona składająca propozycje zawsze zyskuje najbardziej. Doprowadź symulację do końca, a potem kliknij <em>„Zamień stronę proponującą (A ↔ B)”</em>.
-          `;
-        }
-      }
+by("kpi-rounds-val").textContent=st.round+" / "+st.proposals;
+by("sim-optimality-banner").textContent=st.done?"Każdy proponujący otrzymał najlepszy wynik dostępny dla niego wśród stabilnych dopasowań. To nie gwarantuje lepszej średniej niż po drugiej stronie. Wybierz „Dwa stabilne wyniki”, pokaż wynik, zamień strony i ponownie pokaż wynik. Porównaj pary Ani i Basi.":"Nie powtarzamy propozycji. Każda z 4 osób ma 4 możliwości, więc po najwyżej 16 propozycjach skończymy. Średnie uwzględniają tylko aktualne pary.";
+by("story").innerHTML="<strong>"+st.title+"</strong>"+st.text;
+by("check").hidden=!st.done;
+by("finish").disabled=st.done;
+by("kpi-blocking-val").textContent="—";
+if(st.done){
+ const bad=detectBlockingPairs(sim.leftNames,sim.rightNames,sim.leftPrefs,sim.rightPrefs,st.leftMatch);
+ by("kpi-blocking-val").textContent=bad.length;
+ by("story").innerHTML+="<br><b>"+(bad.length?"Wynik niestabilny":"Wynik stabilny")+"</b> · Liczba par blokujących — "+bad.length+".";
+ let rows="";
+ const compare=(list,from,to)=>{let x=getRank(list,from),y=getRank(list,to);return (y<x?"Tak":"Nie")+" ("+x+" → "+y+")"};
+ sim.leftNames.forEach((name,l)=>sim.rightNames.forEach((other,r)=>{
+ if(st.leftMatch[l]!==r)rows+="<tr><td>"+name+" – "+other+"</td><td>"+compare(sim.leftPrefs[l],st.leftMatch[l],r)+"</td><td>"+compare(sim.rightPrefs[r],st.rightMatch[r],l)+"</td></tr>";
+ }));
+ by("checks").innerHTML="<p>Porównaj obecne miejsce z miejscem po zmianie. Przejście z 3 na 1 to poprawa. Dwa razy „Tak” w jednym wierszu oznacza parę blokującą.</p><table><thead><tr><th>Możliwa para</th><th>Czy lewa strona zyska?</th><th>Czy prawa strona zyska?</th></tr></thead><tbody>"+rows+"</tbody></table>";
+}else by("check").open=false;
+}
+by("finish").onclick=()=>{stopSimAuto();sim.stepIdx=sim.steps.length-1;renderSimAll()};
 
       function simNext() {
         if (sim.stepIdx < sim.steps.length - 1) {
@@ -3235,7 +1853,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
           stopSimAuto();
         }
       }
-
       function simPrev() {
         stopSimAuto();
         if (sim.stepIdx > 0) {
@@ -3243,13 +1860,11 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
           renderSimAll();
         }
       }
-
       function simReset() {
         stopSimAuto();
         sim.stepIdx = 0;
         renderSimAll();
       }
-
       function toggleSimAuto() {
         if (sim.timer) {
           stopSimAuto();
@@ -3271,7 +1886,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
           }, 1450);
         }
       }
-
       function stopSimAuto() {
         if (sim.timer) {
           clearInterval(sim.timer);
@@ -3281,7 +1895,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
         btn.textContent = "Auto-odtwarzanie";
         btn.classList.remove("btn-active-toggle");
       }
-
       document.getElementById("sim-scenario").addEventListener("change", (e) => loadSimScenario(e.target.value));
       document.getElementById("btn-sim-swap").addEventListener("click", swapSimSides);
       document.getElementById("btn-sim-shuffle").addEventListener("click", shuffleSimPrefs);
@@ -3289,7 +1902,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
       document.getElementById("btn-sim-prev").addEventListener("click", simPrev);
       document.getElementById("btn-sim-next").addEventListener("click", simNext);
       document.getElementById("btn-sim-auto").addEventListener("click", toggleSimAuto);
-
       document.addEventListener("keydown", (e) => {
         if (!document.getElementById("tab-4").classList.contains("active")) return;
         if (e.target.tagName === "SELECT" || e.target.tagName === "INPUT") return;
@@ -3299,15 +1911,13 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
         } else if (e.key === "ArrowLeft") {
           e.preventDefault();
           simPrev();
-        } else if (e.key === " ") {
+        } else if (e.key === " " && e.target.tagName !== "SUMMARY") {
           e.preventDefault();
           toggleSimAuto();
         }
       });
-
       // Start domyślnego scenariusza
       loadSimScenario("hinge");
     })();
   </script>
-
 </body></html>
