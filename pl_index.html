@@ -680,6 +680,59 @@ summary{cursor:pointer;font-weight:700;color:#3730a3}
 #check td,#check th{padding:.45rem;border-bottom:1px solid #d6e0ef}
 #check tr:nth-child(even){background:#f1f5f9}
 @media(max-width:680px){.prefs,.walk{grid-template-columns:1fr;gap:.45rem}.walk svg{max-width:290px;margin:auto}.guide{padding:.9rem}.top-actions button{font-size:.77rem}.formula-pill{white-space:normal;overflow-wrap:anywhere}.sim-group{flex-wrap:wrap}header{position:static}}
+.tabs-nav{flex-wrap:wrap;gap:.15rem}.tab-btn{padding:.68rem .8rem}
+#math,#dating{max-width:1180px;margin:auto}
+#math h2,#dating h2{font-size:clamp(1.35rem,2.1vw,1.9rem);line-height:1.2;letter-spacing:-.03em}
+.eduBar,.eduButtons,.pairLine{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap}
+.eduBar{justify-content:space-between;margin-bottom:1rem}
+.eduBar select,#dating select{max-width:100%;padding:.55rem;border:1px solid #bdcbe0;border-radius:.6rem;background:white;color:#162c45;font:inherit;font-weight:600}
+.eduGrid{display:grid;grid-template-columns: minmax(0, .9fr) minmax(0,1.16fr);gap:1rem;align-items:start}
+.eduGrid>.card{min-width:0;padding:clamp(1rem,2vw,1.65rem)}
+.eduCopy p,.illustration p,#dating p{margin:.75rem 0;color:#334155}
+.eduCopy p:last-child,.illustration p:last-child{margin-bottom:0}
+.eduCopy h3,.illustration h3,#dating h3{font-size:1.05rem;margin-bottom:.6rem}
+.eduTag{font-weight:750;color:#5045be;font-size:.81rem;letter-spacing:.07em;text-transform:uppercase;margin-bottom:.55rem}
+.eduEq{font:1.2rem/1.65 "Cambria Math",Cambria,serif;padding:.8rem 1rem;margin:1rem 0;border-radius:10px;color:#312e81;background:#eef2ff;overflow-wrap:anywhere}
+.eduEq sub{font-size:.7em}
+.eduHint{border-left:3px solid #0d9488;padding:.15rem .9rem;margin-top:1rem;color:#115e59}
+.eduHint b{display:block;font-size:.84rem;margin-bottom:.25rem}
+.eduTrack{display:flex;gap:3px;margin:0 0 1.1rem}
+.eduTrack button{flex:1;min-width:0;padding:6px 0;border:0;background:transparent}
+.eduTrack button:before{content:"";height:6px;display:block;border-radius:8px;background:#d3ddea}
+.eduTrack .done:before{background:#88c7c3}.eduTrack .now:before{background:#4338ca}
+.eduTable{width:100%;border-spacing:3px;table-layout:fixed;font-size:.9rem;text-align:center;margin:.6rem 0}
+.eduTable th{font-size:.85em;color:#364862;overflow-wrap:anywhere}
+.eduTable td,.eduTable button{border:0;border-radius:7px;background:#f1f5f9;padding:.58rem .1rem;white-space:normal;overflow-wrap:anywhere;font-size:inherit;color:#213047}
+.eduTable button{display:block;width:100%;box-shadow:none}
+.eduTable td:has(button){padding:0}
+.eduTable .on{background:#ccfbef;color:#075e55;font-weight:700}
+.eduTable .pick,.eduTable button:hover{background:#4338ca;color:white}
+.eduTable .bad{background:#ffe4e6;color:#9f1239}
+.illustration svg,#dating svg{width:100%;max-height:300px;display:block;margin:auto}
+.eduButtons button{flex:auto;white-space:normal}
+.eduList{display:grid;gap:.45rem;margin:.75rem 0}
+.eduList div{border-radius:8px;background:#f1f5f9;padding:.55rem .8rem}
+.eduList b{color:#3730a3}
+.eduProgress{width:100%;height:.65rem;background:#dfe6f0;border-radius:.6rem;overflow:hidden;margin:.6rem 0}
+.eduProgress div{height:100%;background:#0d9488}
+#dating .profileRow{display:grid;grid-template-columns:repeat(4,1fr);gap:.45rem;margin:.8rem 0}
+#dating .profileRow button{min-width:0;display:grid;place-items:center;gap:.2rem;padding:.7rem 0;font-weight:650;font-size:.91rem;white-space:normal}
+#dating .profileRow button[aria-pressed=true]{background:#fdf2f8;border-color:#be185d;color:#9d174d;box-shadow:inset 0 0 0 1px #be185d}
+.avatar{display:inline-grid;place-items:center;background:#e0e7ff;color:#3730a3;border-radius:50%;width:2.6rem;height:2.6rem;font-weight:800;font-size:1.1rem}
+#target .avatar{background:#cdf4ec;color:#115e59}
+#dating .eduTag{color:#a41454}
+#dating .eduEq{font:inherit;background:#fdf2f8;color:#831843}
+.eduTable button:focus-visible,.eduTrack button:focus-visible{outline:3px solid #d97706}
+@media(max-width:940px){.eduGrid{grid-template-columns:1fr}.tab-btn{padding:.55rem;font-size:.84rem}header{position:static}}
+@media(max-width:620px){main{padding:.7rem}.tabs-nav{display:grid;grid-template-columns:1fr 1fr;padding:0 .4rem}.tab-btn{white-space:normal;line-height:1.18}.eduBar select{width:100%;font-size:.94rem}.eduButtons{width:100%}.eduTable{font-size:.8rem;border-spacing:2px}.eduGrid>.card{padding:.8rem}.eduEq{font-size:1.06rem}.eduTrack{gap:2px}#dating .profileRow button{font-size:.8rem}.eduBar{gap:.65rem}.eduGrid{gap:.65rem}}
+
+
+.eduTrack button{display:block}
+.eduButtons button{justify-content:center}
+.eduTable button:hover:not(:disabled):not(.pick){color:#312e81;background:#e0e7ff}
+.eduTable button.pick:hover:not(:disabled){background:#4338ca;color:white}
+@media(min-width:941px){#math .eduBar{position:sticky;top:var(--headerHeight,120px);background:var(--bg-page);z-index:5;padding:.5rem 0;margin:-.5rem 0 .25rem}}
+@media(max-width:600px){.eduTable button{font-size:.77rem}.eduTable td,.eduTable button{overflow-wrap:anywhere}.eduTable th{font-size:.87em}}
 </style>
 </head>
 <body>
@@ -706,7 +759,7 @@ summary{cursor:pointer;font-weight:700;color:#3730a3}
     </div>
     <!-- 4 ZAKŁADKI PROWADZĄCE PREZENTACJĘ KROK PO KROKU -->
     <nav class="tabs-nav" role="tablist">
-<button class="tab-btn active" data-tab="tab-1">1. Pierwsze dwie pary</button><button class="tab-btn" data-tab="tab-2">2. Rankingi i macierz</button><button class="tab-btn" data-tab="tab-3">3. Graf dwudzielny</button><button class="tab-btn" data-tab="tab-4">4. Symulator</button>
+<button class="tab-btn active" data-tab="tab-1">Wprowadzenie</button><button class="tab-btn" data-tab="dating">Hinge</button><button class="tab-btn" data-tab="math">Matematyka krok po kroku</button><button class="tab-btn" data-tab="tab-2">Macierz</button><button class="tab-btn" data-tab="tab-3">Graf</button><button class="tab-btn" data-tab="tab-4">Symulator</button>
     </nav>
   </header>
   <main>
@@ -724,7 +777,7 @@ summary{cursor:pointer;font-weight:700;color:#3730a3}
 <p>„Każda osoba bez pary po lewej zaprasza pierwszą osobę, której jeszcze nie pytała. Po prawej każdy zachowuje najlepszą dotychczasową propozycję. Może więc wycofać wcześniejsze »tak«. Kto zostaje bez pary, w kolejnej rundzie próbuje dalej. Kończymy, gdy wszyscy mają parę.”</p>
 <p>To <b>odroczona akceptacja</b>. Ostateczna decyzja zapada dopiero na końcu. Odrzucenie jest ostateczne od razu, bo osoba odpowiadająca z czasem może tylko zachować swój wybór lub go poprawić.</p></details>
 <details><summary>Co by się stało, gdyby decydowała kolejność zgłoszeń?</summary><p>Załóżmy, że Adam przyjął pierwsze zaproszenie od Ani i nie może zmienić decyzji. Basia tańczy z Bartkiem. Basia woli Adama, a Adam woli Basię. To <b>para blokująca</b>. Takie dwie osoby miałyby powód, by zmienić przydział.</p></details>
-<div class="actions"><button class="btn-primary" onclick="switchTab('tab-4')">Przećwicz na czterech parach →</button><button onclick="switchTab('tab-2')">Jak czytać rankingi?</button></div></div>
+<div class="actions"><button class="btn-primary" onclick="switchTab('tab-4')">Przećwicz na czterech parach →</button><button onclick="switchTab('tab-2')">Jak czytać rankingi?</button><button onclick="switchTab(&quot;dating&quot;)">Porównaj profile w Hinge</button><button onclick="switchTab(&quot;math&quot;)">Przejdź do wzorów</button></div></div>
 <div class="grid-3">
 <div class="card"><h3>Szkoły</h3><p>Wyobraź sobie szkołę z dwoma miejscami. Przy trzech zgłoszeniach zachowuje ona dwie osoby z najwyższym pierwszeństwem. Jeśli później zgłosi się ktoś z wyższym priorytetem, jedna z osób może stracić miejsce i spróbować w kolejnej szkole.</p></div>
 <div class="card"><h3>Rezydentury lekarskie</h3><p>W amerykańskim <a href="https://www.nrmp.org/intro-to-the-match/how-matching-algorithm-works/">programie NRMP</a> kandydaci wskazują preferowane programy, a programy porządkują kandydatów. Propozycje rozpoczynają kandydaci. W symulatorze dla uproszczenia każdy szpital ma jedno miejsce.</p></div>
@@ -858,7 +911,7 @@ Każde dwie różne opcje da się porównać i jedna zawsze wygrywa. To warunek 
         <div class="sim-group">
           <label for="sim-scenario" style="font-weight: 800; font-size: 0.85rem;">Scenariusz:</label>
           <select id="sim-scenario">
-<option value="hinge">Dobieranie par 4 × 4</option>
+<option value="hinge">Hinge · dobieranie par 4 × 4</option>
 <option value="nrmp">Lekarze i szpitale 4 × 4</option>
             <option value="schools">Uczniowie i licea 4 × 4</option><option value="two">Dwa stabilne wyniki</option>
           </select>
@@ -876,7 +929,7 @@ Losuj rankingi
           <button id="btn-sim-auto">Auto-odtwarzanie</button><button id="finish">Pokaż wynik</button>
         </div>
       </div>
-<div id="story" class="callout" aria-live="polite"></div><details id="check" hidden><summary>Sprawdź wszystkie 12 niewybranych par</summary><div id="checks"></div></details>
+<div id="hingeInfo" style="margin:0 0 .75rem"><button onclick="switchTab(&quot;dating&quot;)">Porównaj profile</button> Model edukacyjny z fikcyjnymi rankingami. Hinge rekomenduje profile, a decyzja należy do użytkowników.</div><div id="story" class="callout" aria-live="polite"></div><details id="check" hidden><summary>Sprawdź wszystkie 12 niewybranych par</summary><div id="checks"></div></details>
       <!-- 3 ZSYNCHRONIZOWANE PANELE -->
       <div class="sim-workspace">
         <!-- PANEL 1: ANIMOWANY GRAF DWUDZIELNY SVG -->
@@ -965,7 +1018,29 @@ Losuj rankingi
         </div>
       </div>
     </section>
-  </main>
+  <section class="tab-section" id="dating">
+<div class="eduBar"><h2>Jak wybrać profil do polecenia?</h2><button id="restartDate">Przywróć rankingi</button></div>
+<div class="eduGrid">
+<div class="card">
+<div class="eduTag">Hinge · Most Compatible</div>
+<p>W Hinge możesz zobaczyć profil osoby, z którą masz szansę nawiązać kontakt. Przy rekomendacji liczą się wzajemne preferencje, ostatnia aktywność i podobieństwa w tym, kogo użytkownicy polubili. <a href="https://help.hinge.co/hc/en-us/articles/360011233073-What-is-Most-Compatible" target="_blank" rel="noopener">Opis Hinge ↗</a></p>
+<h3>Eksperyment z ośmioma profilami</h3>
+<p>Załóżmy, że każdemu pokazujemy tylko jedną osobę, wzajemnie. Wymyślamy pełne rankingi bez remisów i stosujemy algorytm Gale’a–Shapleya. To uproszczenie na potrzeby lekcji. Hinge nie przypisuje użytkowników do wyłącznych par.</p>
+<b>1. Wybierz, czyją listę czytasz</b><div class="profileRow" id="owner"></div>
+<b>2. Wybierz profil do porównania</b><div class="profileRow" id="target"></div>
+<div id="profileText" aria-live="polite"></div><div class="eduButtons"><button id="promote">Przenieś na pierwsze miejsce</button></div>
+</div>
+<div class="card">
+<div class="eduTag">Wynik modelu 4 × 4</div><h3 id="dateTitle"></h3>
+<div id="dateGraph"></div><div id="dateResult" aria-live="polite"></div>
+<div class="eduButtons"><button id="playDate" class="btn-primary">Pokaż propozycje po kolei →</button><button id="dateMath">Wyjaśnij wzory</button></div>
+</div></div></section>
+<section class="tab-section" id="math">
+<div class="eduBar"><select aria-label="Wybierz temat matematyczny" id="topic"></select><div class="eduButtons"><button id="prevTopic">← Wstecz</button><button id="nextTopic" class="btn-primary">Dalej →</button></div></div>
+<div class="eduTrack" id="track"></div>
+<div class="eduGrid"><article class="card eduCopy" id="explain" aria-live="polite"></article><div class="card illustration" id="visual"></div></div>
+</section>
+</main>
   <footer>
 W symulatorze użyj strzałek ← → do zmiany kroku. Spacja uruchamia i zatrzymuje pokaz. <a href="https://doi.org/10.1080/00029890.1962.11989827">D. Gale i L. S. Shapley (1962)</a>
   </footer>
@@ -1111,7 +1186,7 @@ window.scrollTo(0,0);
         btn.addEventListener("click", () => switchTab(btn.getAttribute("data-tab")));
       });
       document.getElementById("btn-projector").addEventListener("click", (e) => {
-        document.body.classList.toggle("projector-mode");
+        document.body.classList.toggle("projector-mode");document.documentElement.style.fontSize=document.body.classList.contains("projector-mode")?"19px":"";
         e.currentTarget.classList.toggle("btn-active-toggle");
       });
       window.downloadStandaloneHTML = function () {
@@ -1596,7 +1671,7 @@ formalDesc: "Gdyby ktoś po lewej wolał inną osobę, już wcześniej złożył
         sim.stepIdx = 0;
       }
       function renderSimAll() {
-        const st = sim.steps[sim.stepIdx];
+        const st = sim.steps[sim.stepIdx];by("hingeInfo").hidden=sim.scenarioKey!=="hinge";
 sim.hovered=null;
         document.getElementById("sim-roles-badge").textContent = `${sim.leftShort} → ${sim.rightShort}`;
         document.getElementById("btn-sim-prev").disabled = sim.stepIdx === 0;
@@ -1918,6 +1993,154 @@ by("finish").onclick=()=>{stopSimAuto();sim.stepIdx=sim.steps.length-1;renderSim
       });
       // Start domyślnego scenariusza
       loadSimScenario("hinge");
+// Lekcja korzysta z tych samych stanów co symulator.
+const baseCase=SCENARIOS.hinge, A=baseCase.leftNames,B=baseCase.rightNames,L=baseCase.leftPrefs,R=baseCase.rightPrefs;
+const ix=[0,1,2,3], rank=(list,k)=>list.indexOf(k)+1;
+const baseline=sim.steps, M=baseline.at(-1).leftMatch;
+const rounds=Array.from({length:8},(_,r)=>baseline.filter(s=>s.round===r).at(-1));
+const grid=(titles,rows)=>'<table class="eduTable"><thead><tr>'+titles.map(t=>'<th scope="col">'+t+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr><th scope="row">'+row[0]+'</th>'+row.slice(1).map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
+const box=(v,c='on')=>'<span style="display:block;padding:.2rem;border-radius:5px" class="'+c+'">'+v+'</span>';
+const btn=(v,action,on=false)=>'<button data-act="'+action+'" class="'+(on?'btn-primary':'')+'">'+v+'</button>';
+const actions=(...vs)=>'<div class="eduButtons">'+vs.join('')+'</div>';
+const lists=rows=>'<div class="eduList">'+rows.map(r=>'<div>'+r+'</div>').join('')+'</div>';
+const pairs=m=>m.flatMap((j,i)=>j<0?[]:[[i,j]]);
+const complete=ix.flatMap(i=>ix.map(j=>[i,j]));
+const key=(i,j)=>4*i+j;
+const paint=(edges,focus=-1,all=false,red=false)=>{
+ const y=i=>32+66*i;
+ const line=([i,j],c,w,d='')=>`<line x1="120" y1="${y(i)}" x2="380" y2="${y(j)}" stroke="${c}" stroke-width="${w}" stroke-dasharray="${d}" stroke-linecap="round"/>`;
+ const labels=(arr,x,c)=>arr.map((n,i)=>`<rect x="${x}" y="${y(i)-21}" width="119" height="42" rx="12" fill="${c}"/><text x="${x+59.5}" y="${y(i)+6}" text-anchor="middle" fill="white" font-size="17" font-weight="650">${n}</text>`).join('');
+ return '<svg viewBox="0 0 500 262" role="img" aria-label="Graf. '+edges.map(([i,j])=>A[i]+' i '+B[j]).join(', ')+'">'+(all?complete.map(e=>line(e,'#b7c5d8',1.6,'4 5')).join(''):'')+edges.map(e=>line(e,'#0d9488',4)).join('')+(focus<0?'':line([Math.floor(focus/4),focus%4],red?'#d81b51':'#d97706',5,red?'9 6':''))+labels(A,2,'#4338ca')+labels(B,379,'#0f766e')+'</svg>';
+};
+const score=(i,j)=>'('+rank(L[i],j)+', '+rank(R[j],i)+')';
+let owner=0,target=1,custom=L.map(l=>l.slice()),dateSteps=baseline;
+function trace(){
+ const saved={...sim};
+ try{sim.leftNames=A;sim.rightNames=B;sim.leftShort='Strona A';sim.rightShort='Strona B';sim.leftPrefs=custom;sim.rightPrefs=R;buildSimSteps();return sim.steps}
+ finally{Object.assign(sim,saved)}
+}
+function drawDate(){
+ const i=owner,j=target,C=dateSteps.at(-1),m=C.leftMatch;
+ const cards=(names,sel,arr)=>names.map((n,k)=>`<button data-person="${k}" aria-pressed="${sel===k}"><span class="avatar">${n[0]}</span>${n}${arr?'<small>'+rank(arr,k)+'. wybór</small>':''}</button>`).join('');
+ by('owner').innerHTML=cards(A,i);by('target').innerHTML=cards(B,j,custom[i]);
+ by('profileText').innerHTML=`<div class="eduEq"><b>${A[i]}</b> &nbsp; ${custom[i].map(k=>B[k]).join(' › ')}<br><b>${B[j]}</b> &nbsp; ${R[j].map(k=>A[k]).join(' › ')}</div><p>Na pierwszej liście wybrany profil zajmuje miejsce ${rank(custom[i],j)}., a na drugiej miejsce ${rank(R[j],i)}. Czy ta para powstanie?</p>`;
+ by('promote').disabled=custom[i][0]===j;
+ by('promote').textContent=custom[i][0]===j?'To już pierwszy wybór':'Ustaw jako pierwszy wybór ('+A[i]+')';
+ by('dateGraph').innerHTML=paint(pairs(m),m[i]===j?-1:key(i,j),false,true);
+ by('dateTitle').textContent=A[i]+' i '+B[j]+(m[i]===j?' tworzą parę':' mają inne pary');
+ const actual=m[i]===j?'Zielona linia łączy wybrane profile. Sprawdź, co się stanie, gdy zmienisz pierwszy wybór na liście po lewej.':`Przerywana linia to rozważana para. Zielone linie pokazują przydział. ${rank(custom[i],m[i])<rank(custom[i],j)?A[i]+' ma wyżej na liście inny profil ('+B[m[i]]+').':B[j]+' ma wyżej na liście inny profil ('+A[m.indexOf(j)]+').'} Dlatego nie ma obustronnej chęci zmiany.`;
+ const changed=ix.filter(k=>m[k]!==M[k]);
+ by('dateResult').innerHTML='<p>'+actual+'</p>'+lists(['<b>Liczba rund</b> '+C.round+' &nbsp; <b>Propozycje</b> '+C.proposals+' &nbsp; <b>Pary blokujące</b> '+detectBlockingPairs(A,B,custom,R,m).length,changed.length?'Zmiany względem początku<br>'+changed.map(k=>A[k]+' — '+B[M[k]]+' → '+B[m[k]]).join('<br>'):'Końcowe pary są takie same jak w przykładzie wyjściowym.'])+'<p><b>Spróbuj.</b> Przywróć rankingi, wybierz Basię i ustaw Dawida na pierwszym miejscu. Porównaj liczbę propozycji i pary.</p>';
+}
+for(const id of ['owner','target'])by(id).onclick=e=>{const b=e.target.closest('button');if(!b)return;const k=+b.dataset.person;if(id==='owner'){owner=k;target=custom[k][0]}else target=k;drawDate()};
+by('promote').onclick=()=>{custom[owner]=[target,...custom[owner].filter(k=>k!==target)];dateSteps=trace();drawDate()};
+by('restartDate').onclick=()=>{owner=0;target=1;custom=L.map(l=>l.slice());dateSteps=baseline;drawDate()};
+function playCase(prefs,step=0){
+ by('sim-scenario').value='hinge';loadSimScenario('hinge');sim.leftPrefs=prefs.map(l=>l.slice());buildSimSteps();sim.stepIdx=step;renderSimAll();switchTab('tab-4');
+}
+by('playDate').onclick=()=>playCase(custom);
+by('dateMath').onclick=()=>{go(0);switchTab('math')};
+drawDate();
+const topics=[
+['Zbiory','Kto bierze udział?','A ∩ B = ∅ &nbsp; · &nbsp; |A| = |B| = n = 4<br>V = A ∪ B &nbsp; · &nbsp; |V| = 8','Każdy profil to jeden element zbioru. Osoby z A składają propozycje, a osoby z B odpowiadają. Obie grupy mają po cztery osoby.','Symbol ∩ oznacza część wspólną, a ∅ zbiór pusty. Nikt nie występuje po obu stronach. Symbol ∪ łączy grupy, a pionowe kreski oznaczają liczbę elementów.','W przykładzie z Hinge używamy fikcyjnych list. Lekcja zawsze zaczyna się od danych z dokumentu, niezależnie od zmian w innych zakładkach.'],
+['Iloczyn kartezjański','Skąd się bierze 16 możliwości?','A × B = {(a, b) ∣ a ∈ A ∧ b ∈ B}<br>|A × B| = 4 · 4 = 16','Wybierz osobę z wiersza i osobę z kolumny. Każde przecięcie to jedna możliwa para. Znak ∈ czytamy „należy do”, a ∧ oznacza „i”.','Pierwsza współrzędna wskazuje osobę z A, druga z B. Cztery wiersze po cztery pola dają szesnaście możliwości.','Wybierz pole w tabeli. Pomarańczowa linia na grafie łączy te same dwie osoby.'],
+['Relacja i macierz 0–1','Kto kogo wybiera jako pierwszego?','R ⊆ A × B<br>m<sub>ij</sub> = 1 ⇔ (a<sub>i</sub>, b<sub>j</sub>) ∈ R','Relacja wybiera pewne pary spośród wszystkich możliwości. Tutaj pytamy tylko o pierwszy wybór osoby z A. Znak ⊆ oznacza „jest podzbiorem”, a ⇔ „wtedy i tylko wtedy”.','Jedynka oznacza pierwszy wybór, zero każdą inną opcję. Dwie jedynki w kolumnie Bartka pokazują konflikt. W kolumnie Dawida są same zera.','Cztery jedynki nie wystarczą. W pełnym dopasowaniu potrzebujemy dokładnie jednej w każdym wierszu i kolumnie.'],
+['Relacja odwrotna','Czy pierwszy wybór jest wzajemny?','S⁻¹ = {(a, b) ∣ (b, a) ∈ S}<br>W = R ∩ S⁻¹ = ∅','Relacja S zapisuje wybory osób z B. Aby porównać obie macierze, zamieniamy miejscami wiersze i kolumny S. Tę operację nazywamy transpozycją.','Ania wybiera Bartka, ale Bartek wybiera Celinę. Po nałożeniu obu relacji w żadnej komórce nie spotkają się dwie jedynki.','Przełącz widok na część wspólną. Brak wzajemnych pierwszych wyborów nie wyklucza stabilnego wyniku.'],
+['Porządek liniowy','Co oznacza znak ≻?','x ≻<sub>a</sub> y ⇔ r<sub>a</sub>(x) &lt; r<sub>a</sub>(y)','Podpis a mówi, czyją listę czytamy. Na liście Ani Bartek jest przed Adamem. Ma więc niższy numer miejsca. Każdy porządkuje wszystkie profile drugiej grupy bez remisów.','Relacja preferencji jednej osoby z A porównuje dwa elementy B. Dlatego P<sub>Ania</sub> ⊆ B × B.','Przejrzyj cztery własności. Symbol ¬ oznacza zaprzeczenie, ⇒ wynikanie, a ∨ słowo „lub”.'],
+['Funkcja rangi','Jak odczytać miejsce na liście?','r<sub>a</sub> : B → {1, 2, 3, 4}','Funkcja przypisuje każdej opcji dokładnie jedną liczbę. Na przykład r<sub>Ania</sub>(Adam) = 2, bo przed Adamem znajduje się tylko Bartek.','W rankingu czytamy osoby od najlepszej do ostatniej. W macierzy kolumny pozostają w stałej kolejności i wpisujemy do nich numery miejsc.','Kliknij komórkę. Odczytaj najpierw nazwę wiersza, potem nazwę kolumny.'],
+['Dwie macierze rang','Co znaczy para liczb (1, 3)?','C<sub>ij</sub> = (P<sub>A</sub>[i, j], P<sub>B</sub>[j, i])','Pierwsza liczba pochodzi z listy osoby w wierszu. Druga pochodzi z listy osoby w kolumnie. Indeksy w drugiej macierzy zamieniają się miejscami, bo druga osoba patrzy z przeciwnej strony.','Gdy Bartek otrzymuje dwie propozycje, porównuje tylko drugie liczby w swojej kolumnie. Ania zajmuje u niego miejsce 3., Basia 4.','Porównaj pola Ania–Bartek i Basia–Bartek. Obie osoby po lewej mają Bartka na pierwszym miejscu.'],
+['Graf dwudzielny','Jak tabela staje się grafem?','G = (V, E), &nbsp; V = A ∪ B<br>E ⊆ A × B, &nbsp; |E| = 4 · 4 = 16','Wierzchołek to osoba, a krawędź to możliwa para. Graf jest dwudzielny, bo każda krawędź prowadzi z jednej grupy do drugiej.','W pełnym grafie K₄,₄ z każdego wierzchołka wychodzą cztery krawędzie. To jego stopień. Osiem wierzchołków razy cztery końce daje 32 końce, czyli 16 krawędzi.','Wybierz osobę. Zobacz, które cztery krawędzie odpowiadają jej wierszowi.'],
+['Skojarzenie','Czy każda osoba ma jedną parę?','M ⊆ E &nbsp; · &nbsp; ∀ v ∈ V &nbsp; deg<sub>M</sub>(v) ≤ 1','Znak ∀ czytamy „dla każdego”. W skojarzeniu żadna osoba nie występuje w dwóch parach. Liczymy tylko wybrane krawędzie.','Jeśli każdy wierzchołek ma stopień dokładnie 1 w M, skojarzenie jest doskonałe. Stabilność sprawdzimy osobno.','Porównaj pierwsze wybory, trzy rozłączne pary i cztery rozłączne pary. Zwróć uwagę na liczbę linii przy Bartku.'],
+['Bijekcja','Jak odczytać parę z obu stron?','μ : A → B &nbsp; · &nbsp; μ⁻¹ : B → A<br>μ(a₁) = μ(a₂) ⇒ a₁ = a₂','Funkcja μ przypisuje osobie z A jej partnera. Iniekcja oznacza, że dwie różne osoby nie mają tego samego partnera.','Surjekcja oznacza, że każdy z B ma partnera. Zapisujemy to jako ∀ b ∈ B ∃ a ∈ A [μ(a) = b]. Znak ∃ czytamy „istnieje”. Obie własności razem dają bijekcję.','Wybierz osobę, odczytaj jej partnera, a potem wróć po tej samej linii. To działanie funkcji odwrotnej.'],
+['Para blokująca','Kiedy dwie osoby chcą zmiany?','(a, b) ∉ M<br>r<sub>a</sub>(b) &lt; r<sub>a</sub>(μ(a)) &nbsp; ∧ &nbsp; r<sub>b</sub>(a) &lt; r<sub>b</sub>(μ⁻¹(b))','Na początek połączmy osoby w kolejności z tabeli. Ania ma Adama, Basia Bartka, Celina Cezarego, a Daria Dawida.','Sprawdźmy Anię i Bartka. Oboje woleliby siebie od obecnych partnerów. Ich para blokuje ten przydział.','Porównaj ten sam duet po wykonaniu algorytmu. Czy obie nierówności nadal są prawdziwe?'],
+['Logika i stabilność','Dlaczego wystarczy jedna odmowa?','¬∃ (a, b) ∈ (A × B) ∖ M  [p ∧ q]<br>¬(p ∧ q) ⇔ ¬p ∨ ¬q','Zdanie p oznacza, że osoba z A woli zmianę. Zdanie q mówi to samo o osobie z B. Symbol ∖ wyklucza pary, które już są razem.','Stabilność oznacza, że nie istnieje niewybrana para z dwiema odpowiedziami „tak”. Prawo de Morgana pozwala to wyrazić inaczej. W każdej takiej parze przynajmniej jedna osoba odmawia.','Zmień odpowiedź jednej strony i sprawdź, który wiersz tabeli prawdy pasuje do sytuacji.'],
+['Wybór następnej osoby','Kogo zaprosić po odmowie?','b* = arg min<sub>b ∈ B ∖ Tₐ</sub> r<sub>a</sub>(b)<br>Tₐ ← Tₐ ∪ {b*}','Tₐ zawiera osoby, które dostały już propozycję od osoby a. Z listy usuwamy odwiedzone opcje. Spośród pozostałych wybieramy tę o najmniejszym numerze.','Minimum to liczba, np. 2. Arg min wskazuje osobę, która ma ten numer, np. Adama. Strzałka ← oznacza aktualizację zbioru po propozycji.','Przejdź przez listę Darii. To ona w głównym przykładzie wykorzysta wszystkie cztery możliwości.'],
+['Odroczona akceptacja','Czy „tak” można wycofać?','r<sub>b</sub>(a) &lt; r<sub>b</sub>(c) ⇒ μ⁻¹(b) ← a','Odbiorca b porównuje nową propozycję a z dotychczasową c. Jeżeli nie ma jeszcze pary, przyjmuje pierwszą propozycję. W przeciwnym razie zatrzymuje osobę z niższym numerem.','Obserwuj decyzje Bartka. Gdy wybiera nową osobę, poprzednia wraca do gry w kolejnej rundzie. Raz odrzuconej propozycji nie rozpatruje ponownie.','Zauważ, że numer miejsca u Bartka nigdy nie rośnie. To klucz do dowodu stabilności.'],
+['Siedem rund','Jak powstaje końcowy graf?','P = 4 + 1 + 1 + 1 + 1 + 1 + 1 = 10','W każdej rundzie proponują osoby, które na początku tej rundy były wolne po lewej stronie. Każda próbuje raz. Odrzuceni czekają do następnej rundy.','Na grafie widać stan po wszystkich decyzjach danej rundy. W symulatorze każda propozycja i odpowiedź to osobne kroki.','Porównaj rundy 5 i 6. Graf pozostaje taki sam, ale Daria składa kolejną propozycję.'],
+['Macierz permutacji','Jak zapisać końcowe pary?','∀ i &nbsp; ∑ⱼ m<sub>ij</sub> = 1<br>∀ j &nbsp; ∑ᵢ m<sub>ij</sub> = 1','Symbol ∑ oznacza dodawanie. Dla ustalonego wiersza i dodajemy wszystkie liczby w jego kolumnach. Potem dla każdej kolumny j dodajemy liczby z kolejnych wierszy.','Macierz złożona z zer i jedynek, w której każda suma wiersza i każda suma kolumny wynosi 1, jest macierzą permutacji.','Kliknij pole. Jedynki to dokładnie cztery zielone krawędzie. Zera oznaczają niewybrane pary.'],
+['Test 12 par','Czy ktoś chce się zamienić?','|A × B ∖ M| = n² − n = 16 − 4 = 12','Dla każdej niewybranej pary porównujemy obecną i możliwą pozycję na obu listach. Przejście z 4 na 1 to poprawa, z 1 na 4 to pogorszenie.','Wystarczyłby jeden wiersz z dwiema poprawami, by obalić stabilność. Sprawdź szczególnie Darię, która dostała ostatni wybór.','Wybierz dowolne pole poza przydziałem. Obie odpowiedzi są wyliczane z rankingów.'],
+['Dowód poprawności','Czy to działa dla każdego n?','Φ = n² − P ≥ 0 &nbsp; · &nbsp; Φ<sub>k+1</sub> = Φ<sub>k</sub> − 1','Przyjmujemy dwie równoliczne grupy, pełne listy bez remisów i brak powtórzeń propozycji. P to liczba dotychczasowych prób. Φ oznacza liczbę prób jeszcze niewykorzystanych.','Dowód przez sprzeczność zaczyna się od założenia, że teza jest fałszywa. Jeśli prowadzi ono do dwóch sprzecznych stwierdzeń, odrzucamy założenie.','Przejdź przez trzy części dowodu. Ilustracje dotyczą ośmiu profili, a rozumowanie dowolnego n.'],
+['Silnia i złożoność','Dlaczego nie sprawdzamy wszystkiego?','n! = n · (n − 1) · … · 1<br>P ≤ n² &nbsp; · &nbsp; T(n) = O(n²)','Przy czterech parach mamy kolejno 4, 3, 2 i 1 wolną opcję. To 24 pełne przydziały. Każdy z czterech proponujących może natomiast wysłać najwyżej 4 propozycje.','Tablica rang pozwala porównać dwie osoby w czasie O(1). Przy kolejce wolnych osób i zapamiętaniu następnej pozycji na każdej liście przygotowanie danych i obliczenia zajmują łącznie O(n²) czasu.','Porównujemy liczbę pełnych przydziałów z limitem pojedynczych propozycji. Rysowanie i zapis historii w symulatorze mają dodatkowy koszt.'],
+['Optymalność','Co zmienia strona proponująca?','∀ a ∈ A &nbsp; ∀ μ ∈ S<br>r<sub>a</sub>(μ<sub>A</sub>(a)) ≤ r<sub>a</sub>(μ(a))','S oznacza zbiór stabilnych dopasowań dla tych samych list. Gdy proponuje grupa A, każdy z A otrzymuje najlepszego partnera dostępnego dla niego wśród stabilnych wyników.','Tutaj zmieniamy dane na scenariusz „Dwa stabilne wyniki”. Ania chce Adama, Basia Bartka, Adam Basi, a Bartek Ani. Celina i Cezary oraz Daria i Dawid wybierają się wzajemnie.','Odwróć kierunek. W obu przypadkach każdy proponujący dostaje pierwszy wybór, więc żadna para nie blokuje wyniku.'],
+['Średnia ranga','Czy proponujący wygrywają średnio?','Średnia A = (1/n) ∑<sub>a ∈ A</sub> r<sub>a</sub>(μ(a))<br>Średnia B = (1/n) ∑<sub>b ∈ B</sub> r<sub>b</sub>(μ⁻¹(b))','Wracamy do pierwotnych rankingów. Dodajemy pozycje obecnych partnerów na listach każdej grupy i dzielimy sumę przez liczbę osób w tej grupie.','Średnia B wynosi 2, a średnia A wynosi 2,5. Twierdzenie o optymalności porównuje wynik tej samej osoby w różnych stabilnych przydziałach. Nie gwarantuje lepszej średniej całej grupie A.','Pozycja na liście pokazuje kolejność. Nie wiemy, jak duża jest dla danej osoby różnica między pierwszą a drugą opcją.'],
+['Limity miejsc','Co się zmienia w rekrutacji?','q : S → ℕ &nbsp; · &nbsp; deg<sub>M</sub>(u) ≤ 1<br>deg<sub>M</sub>(s) ≤ q(s)','U to uczniowie, S to szkoły, a q(s) to limit miejsc w szkole s. Każdy uczeń może mieć jedno miejsce, a szkoła może przyjąć kilka osób.','Obie szkoły mają po dwa miejsca i dają pierwszeństwo kandydatom z większą liczbą punktów. Uczeń i preferowana szkoła mogliby zablokować wynik, gdyby szkoła miała wolne miejsce lub wolała go od kogoś przyjętego.','To rozszerzenie wiele do jednego. Osobny scenariusz szkolny w symulatorze pokazuje prostszy przypadek z jednym miejscem na szkołę.']
+];
+let topic=0,mode=0,cell=1;
+const first=L.map(l=>l[0]),initial=ix.slice();
+const blocks=m=>detectBlockingPairs(A,B,L,R,m);
+const matrix=(fn)=>grid(['A ⁄ B',...B],A.map((a,i)=>[a,...ix.map(j=>fn(i,j))]));
+const pick=(i,j,v,c='')=>`<button data-act="c${key(i,j)}" aria-label="${A[i]} i ${B[j]}, ${v}" class="${key(i,j)===cell?'pick':c}">${v}</button>`;
+const tabset=labels=>actions(...labels.map((v,k)=>btn(v,'m'+k,mode===k)));
+const meter=(num,total)=>'<div class="eduProgress"><div style="width:'+100*num/total+'%"></div></div>';
+const lineList=(arr,names)=>arr.map(k=>names[k]).join(' ≻ ');
+function changes(m,i,j){
+ const x=rank(L[i],m[i]),y=rank(L[i],j),u=rank(R[j],m.indexOf(j)),v=rank(R[j],i);
+ return grid(['Lista','Teraz','Po zmianie','Poprawa?'],[[A[i],x,y,x>y?'Tak':'Nie'],[B[j],u,v,u>v?'Tak':'Nie']])+'<p><b>'+A[i]+' i '+B[j]+'</b> '+(x>y&&u>v?'tworzą parę blokującą.':'nie tworzą pary blokującej.')+'</p>';
+}
+function visual(){
+ const i=Math.floor(cell/4),j=cell%4,k=mode;
+ const bits=edges=>matrix((a,b)=>edges.some(([l,r])=>a===l&&b===r)?box(1):0);
+ const prog=names=>tabset(names);
+ switch(topic){
+ case 0:return paint([])+grid(['Zbiór','Elementy','Liczebność'],[['A','Lewa strona',4],['B','Prawa strona',4],['A ∪ B','Obie strony',8]]);
+ case 1:return matrix((a,b)=>pick(a,b,'('+(a+1)+', '+(b+1)+')'))+'<b>Wiersz '+(i+1)+', kolumna '+(j+1)+' — '+A[i]+' i '+B[j]+'</b>'+paint([],cell,true);
+ case 2:return bits(pairs(first))+paint(pairs(first))+'<p>Suma kolumn od lewej wynosi 1, 2, 1, 0.</p>';
+ case 3:{const edges=[pairs(first),R.map((l,b)=>[l[0],b]),[]][k];return tabset(['R','S⁻¹','R ∩ S⁻¹'])+bits(edges)+paint(edges)+'<p>'+['W każdym wierszu jest dokładnie jedna jedynka.','W każdej kolumnie jest dokładnie jedna jedynka.','Żadna z czterech par z R nie występuje w S⁻¹.'][k]+'</p>'}
+ case 4:return '<h3>Lista Ani</h3>'+lists(L[0].map((j,i)=>'<b>'+(i+1)+'.</b> '+B[j]))+prog(['Przeciwzwrotność','Asymetria','Przechodniość','Porównywalność'])+'<div class="eduEq">'+['¬(x ≻ x)','x ≻ y ⇒ ¬(y ≻ x)','x ≻ y ∧ y ≻ z ⇒ x ≻ z','x ≠ y ⇒ x ≻ y ∨ y ≻ x'][k]+'</div>'+['Ania nie może woleć Adama od niego samego.','Skoro woli Bartka od Adama, nie może jednocześnie woleć Adama od Bartka.','Bartek jest przed Adamem, a Adam przed Cezarym. Zatem Bartek jest przed Cezarym.','Dla dowolnych dwóch różnych opcji jedna jest wyżej. Nie ma remisów.'][k];
+ case 5:case 6:return matrix((a,b)=>pick(a,b,topic===5?rank(L[a],b):score(a,b)))+lists(['<b>'+A[i]+'</b><br>'+lineList(L[i],B),...(topic===6?['<b>'+B[j]+'</b><br>'+lineList(R[j],A)]:[])])+'<div class="eduEq">r<sub>'+A[i]+'</sub>('+B[j]+') = '+rank(L[i],j)+(topic===6?'<br>r<sub>'+B[j]+'</sub>('+A[i]+') = '+rank(R[j],i):'')+'</div>';
+ case 7:return tabset(A)+paint(ix.map(j=>[k,j]),-1,true)+matrix((a,b)=>a===k?box('1'):'·')+'<p>Podświetlony wiersz wskazuje cztery możliwe połączenia.</p>';
+ case 8:{const edges=[pairs(first),pairs(M).slice(0,3),pairs(M)][k];return tabset(['Pierwsze wybory','Trzy pary','Cztery pary'])+paint(edges)+bits(edges)+['Bartek ma dwie krawędzie. Ten układ nie jest skojarzeniem.','Daria i Dawid są wolni. To skojarzenie częściowe.','Każda osoba ma dokładnie jedną parę.'][k]}
+ case 9:return tabset(A)+paint(pairs(M),key(k,M[k]))+'<div class="eduEq">μ('+A[k]+') = '+B[M[k]]+'<br>μ⁻¹('+B[M[k]]+') = '+A[k]+'</div>';
+ case 10:{const m=k?M:initial;return tabset(['Układ początkowy','Po algorytmie'])+paint(pairs(m),1,false,true)+changes(m,0,1)+'Liczba par blokujących w całym układzie — '+blocks(m).length}
+ case 11:return actions(btn('A chce zmiany? '+(k&2?'Tak':'Nie'),'m'+(k^2),k&2),btn('B chce zmiany? '+(k&1?'Tak':'Nie'),'m'+(k^1),k&1))+grid(['p','q','p ∧ q','Blokuje?'],ix.map(n=>[n>>1,n%2,+(n===3),n===3?'Tak':'Nie'].map(v=>n===k?box(v,n===3?'bad':'on'):v)))+'<p>'+(k===3?'Obie osoby chcą zmiany. Taki przydział jest niestabilny.':'Ta para nie blokuje przydziału. Trzeba jeszcze sprawdzić inne pary.')+'</p>';
+ case 12:return tabset(['Próba 1','Próba 2','Próba 3','Próba 4'])+lists(L[3].map((r,n)=>n<k?'<s>'+B[r]+'</s> — wcześniejsza odmowa':n===k?'<b>→ '+B[r]+' · miejsce '+(n+1)+'</b>':B[r]))+'<div class="eduEq">T<sub>Daria</sub> = {'+L[3].slice(0,k).map(r=>B[r]).join(', ')+'}<br>min = '+(k+1)+' &nbsp; · &nbsp; arg min = '+B[L[3][k]]+'</div>';
+ case 13:return tabset(['Runda 1','Runda 3','Runda 5'])+paint(pairs(rounds[[1,3,5][k]].leftMatch))+lists(['<b>Bartek</b> — '+lineList(R[1],A),['Ania (3) wygrywa z Basią (4).','Daria (2) zastępuje Anię (3).','Celina (1) zastępuje Darię (2).'][k]]);
+ case 14:{const st=rounds[k];return tabset(rounds.map((_,n)=>n||'Start'))+paint(pairs(st.leftMatch))+'<b>Propozycje łącznie — '+st.proposals+'</b><p>'+['Nikt jeszcze nie ma pary.','Bartek wybiera Anię zamiast Basi. Adam przyjmuje Celinę, Cezary Darię.','Basia zastępuje Darię u Cezarego.','Daria zastępuje Anię u Bartka.','Ania zastępuje Celinę u Adama.','Celina zastępuje Darię u Bartka.','Adam odrzuca Darię i zostaje z Anią.','Dawid przyjmuje Darię. Każdy ma parę.'][k]+'</p>'+actions(btn('Otwórz ten stan w symulatorze','play',true))}
+ case 15:return matrix((a,b)=>pick(a,b,+(M[a]===b),M[a]===b?'on':''))+paint(pairs(M),cell,false,M[i]!==j)+(M[i]===j?'Pomarańczowa linia to wybrana jedynka.':'Przerywana linia to niewybrana para (0).');
+ case 16:return matrix((a,b)=>M[a]===b?box('Para'):pick(a,b,'Sprawdź'))+changes(M,i,j)+'<b>Liczba par blokujących — '+blocks(M).length+'</b>';
+ case 17:return tabset(['Koniec','Kompletność','Stabilność'])+[
+ '<h3>Φ po kolejnych rundach</h3>'+rounds.map((s,r)=>'Runda '+r+' · '+(16-s.proposals)+meter(16-s.proposals,16)).join('')+'Wartość maleje i nie spada poniżej zera. Algorytm może zakończyć się wcześniej.',
+ paint(pairs(M))+'<p>Gdyby ktoś został bez pary po wyczerpaniu listy, każdy odbiorca dostałby propozycję. Po pierwszej akceptacji odbiorca zawsze kogoś zatrzymuje. Zatem n odbiorców ma n różnych partnerów. Nikt nie mógł zostać bez pary.</p>',
+ paint(pairs(M),14,false,true)+'<p>Załóżmy, że a woli b od końcowego partnera. Propozycja od a musiała dotrzeć do b wcześniej. Odbiorca b odrzucił ją od razu lub później na rzecz lepszej. Skoro może tylko poprawiać swój wybór, na końcu woli swoją parę od a. To wyklucza wzajemność.</p><b>Przykład</b> — Daria woli Cezarego, ale Cezary woli Basię.'][k];
+ case 18:{const n=[2,4,6,10,20][k],fact=Array.from({length:n},(_,i)=>BigInt(i+1)).reduce((a,b)=>a*b,1n);return tabset(['n = 2','n = 4','n = 6','n = 10','n = 20'])+lists(['<b>Pełne przydziały</b><br>'+n+'! = '+fact.toLocaleString('pl-PL'),'<b>Limit propozycji</b><br>'+n+'² = '+n*n])+grid(['n','n!','n²'],[2,3,4,5,6].map((x,z)=>[x,[2,6,24,120,720][z],x*x]))}
+ case 19:return tabset(['Proponuje A','Proponuje B'])+paint(pairs(k?[1,0,2,3]:initial))+lists(['Ania – '+B[k]+' &nbsp; · &nbsp; Basia – '+B[1-k],'Pary blokujące — 0'])+actions(btn('Sprawdź w symulatorze','swap',true));
+ case 20:return grid(['Para','Ranga A','Ranga B'],M.map((j,i)=>[A[i]+' – '+B[j],rank(L[i],j),rank(R[j],i)]))+lists(['A &nbsp; (2 + 2 + 2 + 4) / 4 = <b>2,5</b>'+meter(2.5,4),'B &nbsp; (1 + 3 + 1 + 3) / 4 = <b>2</b>'+meter(2,4),'Razem &nbsp; (10 + 8) / 8 = <b>2,25</b>']);
+ case 21:return tabset(['Zgłoszenia','Runda 1','Runda 2'])+grid(['Uczeń','Punkty','1. wybór','2. wybór'],[['Jan',95,'A','B'],['Olek',90,'A','B'],['Iga',85,'B','A'],['Ola',80,'A','B']])+lists(['<b>Szkoła A</b> · '+(k?'Jan, Olek':'Jan, Olek, Ola'),'<b>Szkoła B</b> · '+(k===2?'Iga, Ola':'Iga')])+['Trzy zgłoszenia do A, tylko dwa miejsca. Kto ma najmniej punktów?','Ola odpada z A. W szkole B wciąż jest wolne miejsce.','Ola zajmuje miejsce w B. A ma dwie osoby z wyższym priorytetem, więc Ola i A nie blokują wyniku.'][k];
+ }
+}
+by('topic').innerHTML=topics.map(([title],n)=>`<option value="${n}">${n+1}. ${title}</option>`).join('');
+function go(n){
+ topic=n;cell=1;mode=n===18?1:0;by('topic').value=n;
+ const [label,title,formula,intro,desc,hint]=topics[n];
+ by('prevTopic').disabled=n===0;by('nextTopic').textContent=n===topics.length-1?'Od początku':'Dalej →';
+ by('track').innerHTML=topics.map(([name],i)=>`<button data-n="${i}" title="${name}" aria-label="${name}" class="${i===n?'now':i<n?'done':''}"></button>`).join('');
+ by('explain').innerHTML=`<div class="eduTag">Krok ${n+1} z ${topics.length}</div><h2>${title}</h2><p>${intro}</p><div class="eduEq">${formula}</div><p>${desc}</p><div class="eduHint"><b>Na co zwrócić uwagę?</b>${hint}</div>`;
+ by('visual').innerHTML=visual();
+}
+by('topic').onchange=e=>go(+e.target.value);
+by('track').onclick=e=>{if(e.target.dataset.n!=null)go(+e.target.dataset.n)};
+by('prevTopic').onclick=()=>go(Math.max(0,topic-1));
+by('nextTopic').onclick=()=>go((topic+1)%topics.length);
+by('visual').onclick=e=>{
+ const b=e.target.closest('button');if(!b)return;
+ const x=b.dataset.act;
+ if(x==='play')return playCase(L,baseline.indexOf(rounds[mode]));
+ if(x==='swap'){by('sim-scenario').value='two';loadSimScenario('two');if(mode)swapSimSides();switchTab('tab-4');return}
+ if(x[0]==='m')mode=+x.slice(1);else cell=+x.slice(1);
+ by('visual').innerHTML=visual();
+ by('visual').querySelector('[data-act="'+x+'"]')?.focus({preventScroll:true});
+};
+go(0);
+const resizeBar=()=>document.documentElement.style.setProperty('--headerHeight',document.querySelector('header').offsetHeight+'px');
+new ResizeObserver(resizeBar).observe(document.querySelector('header'));
+function openLesson(){
+ const hash=location.hash.slice(1);
+ if(hash==='hinge')switchTab('dating');
+ else if(hash==='symulator')switchTab('tab-4');
+ else if(/^matematyka(-[0-9]+)?$/.test(hash)){go(Math.min(topics.length,Math.max(1,Number(hash.split('-')[1])||1))-1);switchTab('math')}
+}
+window.addEventListener('hashchange',openLesson);
+openLesson();
     })();
   </script>
 </body></html>
